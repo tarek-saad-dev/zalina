@@ -57,6 +57,19 @@ async function get(context,path,locale) {
           const feature=page.locator('[data-event-announcement="'+ann.type+'"]');
           await feature.waitFor({state:'visible',timeout:30000});
           await page.waitForFunction(()=>document.querySelectorAll('div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
+          if(ann.type==='banner') {
+            const cover=feature.locator('.event-banner-atmosphere__cover');
+            assert.equal(await cover.count(),1,'New decorative banner cover missing');
+            assert.match(await cover.evaluate(el=>getComputedStyle(el).backgroundImage),/event-banner-atmosphere\.svg/);
+            const asset=await context.request.get(SITE+'/assets/event-banner-atmosphere.svg',{maxRedirects:0,timeout:15000});
+            assert.equal(asset.status(),200,'Decorative cover unavailable');
+            assert.notEqual(await feature.locator('.event-banner-atmosphere__glow').evaluate(el=>getComputedStyle(el).animationName),'none');
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await feature.locator('.event-banner-atmosphere__glow').evaluate(el=>getComputedStyle(el).animationName),'none');
+            await page.emulateMedia({reducedMotion:'no-preference'});
+            await feature.evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+            console.log('PASS LIVE BANNER COVER AND MOTION '+tag);
+          }
           assert.equal(await page.locator('[data-event-announcement]').count(),1,'Duplicate announcement');
           assert.equal(await page.locator((ann.type==='card'?'.lux-hero-event-slot':'.lux-hero-event-banner')+' [data-event-announcement]').count(),1,'Incorrect announcement placement');
           assert.ok(await feature.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1;}),'Announcement outside screen width');
@@ -80,6 +93,14 @@ async function get(context,path,locale) {
           assert.equal(await page.locator('html').getAttribute('lang'),locale);
           assert.equal(await page.locator('html').getAttribute('dir'),ar?'rtl':'ltr');
           assert.equal(await page.locator('main h1').count(),1);
+          await page.locator('.event-landing-hero h1').waitFor({state:'visible',timeout:30000});
+          await page.waitForFunction(()=>document.querySelectorAll('div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
+          if(event.cover_url) await page.locator('.event-landing-hero__image').evaluate(img=>img.decode());
+          assert.equal(await page.locator('.event-hero-cta').getAttribute('href'),'#event-packages');
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+          await page.screenshot({path:artifact+'/'+tag+'-landing-hero.png',animations:'disabled'});
+          assert.equal(await page.locator('.event-order-panel').evaluate(el=>getComputedStyle(el).position),viewport.width===1440?'sticky':'static');
+          console.log('PASS LIVE LANDING HERO AND SUMMARY '+tag);
           const buy=page.getByRole('button',{name:ar?'احجز الآن':'Book now',exact:true});
           const controls=page.getByRole('spinbutton');
           await controls.first().waitFor({state:'visible',timeout:30000});
@@ -92,7 +113,14 @@ async function get(context,path,locale) {
             const input=page.getByRole('spinbutton',{name:(ar?'كمية ':'Quantity for ')+(ar?p.name_ar:p.name_en),exact:true});
             await input.waitFor({state:'visible',timeout:15000});
             assert.ok(await input.evaluate(el=>el.getBoundingClientRect().height>=44),'Quantity touch target too small');
-            await input.fill('1');
+            const plus=page.getByRole('button',{name:(ar?'زيادة كمية ':'Increase quantity for ')+(ar?p.name_ar:p.name_en),exact:true});
+            const minus=page.getByRole('button',{name:(ar?'تقليل كمية ':'Decrease quantity for ')+(ar?p.name_ar:p.name_en),exact:true});
+            await plus.click();
+            assert.equal(await input.inputValue(),'1','Stepper increment');
+            await minus.click();
+            assert.equal(await input.inputValue(),'0','Stepper decrement');
+            await plus.click();
+            assert.equal(await input.inputValue(),'1');
             selected.push({p,input});
             guests+=p.guests_per_package; remaining-=p.guests_per_package; total+=cents(p.website_price); count++;
             if(count===2)break;
