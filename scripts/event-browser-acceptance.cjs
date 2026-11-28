@@ -138,7 +138,7 @@ module.exports = async function acceptance(browser) {
     assert.deepEqual(seen.lastCreate, { product_type:'event', event_edition_id:1, packages:[{package_id:1,quantity:1},{package_id:2,quantity:2}], guest_name:'Test Fixture', guest_email:'fixture@example.invalid', guest_phone:'01000000000' });
     await page.getByRole('button', { name: 'Book now', exact: true }).click();
     await page.waitForURL('**/events/booking/FIXTURE-*', { timeout: 90000 });
-    await text('Confirmed total: 25.00 EGP').waitFor({ state: 'visible', timeout: 90000 });
+    await page.locator('.event-checkout-total').getByText('25.00 EGP',{exact:true}).waitFor({state:'visible',timeout:90000});
     seen = await counts(); assert.equal(seen.create, 2); assert.equal(seen.pay, 0);
     await control({ rateLimit: 2 }); await goto('/events/fixture');
     const refresh = page.getByRole('button', { name: 'Refresh availability' });

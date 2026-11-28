@@ -74,7 +74,7 @@ export function EventBookingStatus({ reference, locale, booking, refresh, fresh,
       </header>
       <ol className="event-checkout-steps" aria-label={ar?"مراحل الحجز":"Reservation stages"}>
         <li data-complete="true"><span><Check size={17} aria-hidden="true"/></span>{ar?"تم إنشاء الحجز":"Reservation created"}</li>
-        <li data-complete={String(confirmed||paid)} aria-current={pending?"step":undefined}><span>{confirmed||paid?<Check size={17} aria-hidden="true"/>:<CreditCard size={17} aria-hidden="true"/>}</span>{ar?"تأكيد الحجز":"Confirmation"}</li>
+        <li data-complete={String(confirmed)} aria-current={pending||paid?"step":undefined}><span>{confirmed?<Check size={17} aria-hidden="true"/>:<CreditCard size={17} aria-hidden="true"/>}</span>{ar?"تأكيد الحجز":"Confirmation"}</li>
         <li data-complete={String(completed)} aria-current={preparing&&(paid||confirmed)&&!blocked?"step":undefined}><span>{completed?<Check size={17} aria-hidden="true"/>:<Ticket size={17} aria-hidden="true"/>}</span>{ar?"إصدار التذاكر":"Tickets issued"}</li>
       </ol>
       <div className="event-checkout-grid">
