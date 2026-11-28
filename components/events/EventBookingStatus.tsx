@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Check, Clock3, CreditCard, Mail, ShieldCheck, Ticket, Users, Sparkles, CircleAlert } from "lucide-react";
+import { CalendarDays, Check, Clock3, CreditCard, Mail, ShieldCheck, Ticket, Users, Sparkles, AlertCircle } from "lucide-react";
 import type { EventBooking } from "@/lib/api/events";
 import { canPayEventBooking, eventDeadlinePassed } from "@/lib/api/event-view";
 import { eventLandingPath } from "@/lib/api/events";
@@ -66,7 +66,7 @@ export function EventBookingStatus({ reference, locale, booking, refresh, fresh,
     <div className="event-checkout-container">
       <header className="event-checkout-hero">
         <div className="event-checkout-kicker"><span/><Sparkles size={15} aria-hidden="true"/>{ar?"فعاليات زالينا":"ZALINA · EVENTS"}<span/></div>
-        <div className="event-checkout-symbol" aria-hidden="true">{success?<Check size={32}/>:blocked?<CircleAlert size={30}/>:pending?<CreditCard size={30}/>:<Ticket size={30}/>}</div>
+        <div className="event-checkout-symbol" aria-hidden="true">{success?<Check size={32}/>:blocked?<AlertCircle size={30}/>:pending?<CreditCard size={30}/>:<Ticket size={30}/>}</div>
         <h1>{heading}</h1>
         <p className="event-checkout-status" role="status" aria-atomic="true">{ar ? "الحالة" : "Status"}: {stateLabel}</p>
         {!fresh && <p className="event-checkout-muted" role="status">{ar?"يتم تحديث حالة الحجز.":"Updating reservation status."}</p>}
@@ -75,7 +75,7 @@ export function EventBookingStatus({ reference, locale, booking, refresh, fresh,
       <ol className="event-checkout-steps" aria-label={ar?"مراحل الحجز":"Reservation stages"}>
         <li data-complete="true"><span><Check size={17} aria-hidden="true"/></span>{ar?"تم إنشاء الحجز":"Reservation created"}</li>
         <li data-complete={String(confirmed)} aria-current={pending||paid?"step":undefined}><span>{confirmed?<Check size={17} aria-hidden="true"/>:<CreditCard size={17} aria-hidden="true"/>}</span>{ar?"تأكيد الحجز":"Confirmation"}</li>
-        <li data-complete={String(completed)} aria-current={preparing&&(paid||confirmed)&&!blocked?"step":undefined}><span>{completed?<Check size={17} aria-hidden="true"/>:<Ticket size={17} aria-hidden="true"/>}</span>{ar?"إصدار التذاكر":"Tickets issued"}</li>
+        <li data-complete={String(completed)} aria-current={preparing&&confirmed&&!blocked?"step":undefined}><span>{completed?<Check size={17} aria-hidden="true"/>:<Ticket size={17} aria-hidden="true"/>}</span>{ar?"إصدار التذاكر":"Tickets issued"}</li>
       </ol>
       <div className="event-checkout-grid">
         <section className="event-checkout-panel event-checkout-details" aria-label={ar?"تفاصيل الحجز":"Reservation details"}>

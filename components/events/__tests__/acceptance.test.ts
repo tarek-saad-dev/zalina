@@ -111,6 +111,8 @@ describe("Event screen acceptance", () => {
     const expired = { ...booking, status: "pending_payment", total: "12.50", requires_payment: true, hold_expires_at: "2000-01-01T00:00:00Z" };
     act(() => { rendered = create(React.createElement(EventBookingStatus, { reference: "EV-TEST-1", locale: "en", booking: expired, refresh: vi.fn(async () => undefined), fresh: true, inFlight: { current: false } })); });
     expect(text()).not.toContain("Continue to payment"); expect(mocks.pay).not.toHaveBeenCalled();
+    expect(rendered!.root.findAllByProps({"data-event-checkout-state":"blocked"})).toHaveLength(1);
+    expect(text()).toContain("The payment window has ended."); expect(text()).not.toContain("Payment window remaining");
   });
   it("refreshes on a payment conflict and does not automatically retry", async () => {
     const pending = { ...booking, status: "pending_payment", total: "12.50", requires_payment: true, hold_expires_at: "2099-01-01T00:00:00Z" };

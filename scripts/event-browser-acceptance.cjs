@@ -162,13 +162,16 @@ module.exports = async function acceptance(browser) {
       await waitCount(expected);
     }
     await page.locator('input[type=number]').first().waitFor({ state: 'visible', timeout: 15000 }); assert.equal((await counts()).availability, 3);
-    await control({ expired: true }); await goto('/events/fixture'); await page.locator('input[type=number]').nth(1).fill('1'); await fill(); await page.getByRole('button', { name:'Book now', exact:true }).click(); await page.waitForURL('**/events/booking/FIXTURE-*', { timeout:90000 }); await text('Status: Awaiting payment').waitFor({ state:'visible', timeout:90000 }); await absent(page.getByRole('button', { name:'Continue to payment' })); assert.equal((await counts()).pay, 0);
+    await control({ expired: true }); await goto('/events/fixture'); await page.locator('input[type=number]').nth(1).fill('1'); await fill(); await page.getByRole('button', { name:'Book now', exact:true }).click(); await page.waitForURL('**/events/booking/FIXTURE-*', { timeout:90000 }); await text('Status: Awaiting payment').waitFor({ state:'visible', timeout:90000 }); await page.locator('.event-checkout[data-event-checkout-state="blocked"]').waitFor({state:'visible'}); await text('The payment window has ended. You can start a new booking subject to availability.').waitFor({state:'visible'}); await absent(page.locator('.event-checkout-clock')); await absent(page.getByRole('button', { name:'Continue to payment' })); assert.equal((await counts()).pay, 0);
+    await page.screenshot({path:'artifacts/event-browser/advanced-expired-checkout.png',fullPage:true,animations:'disabled'});
     await page.goto(page.url() + '?success=true', { waitUntil:'domcontentloaded' }); await text('Status: Awaiting payment').waitFor({ state:'visible', timeout:90000 }); await absent(text('Status: Confirmed'));
     await control({ payConflict: true }); await goto('/events/fixture'); await page.locator('input[type=number]').nth(1).fill('1'); await fill(); await page.getByRole('button', { name:'Book now', exact:true }).click(); await page.waitForURL('**/events/booking/FIXTURE-*', { timeout:90000 }); await page.getByRole('button', { name:'Continue to payment' }).click(); await text('Your tickets are being prepared.').waitFor({ state:'visible', timeout:90000 }); await absent(page.getByRole('button', { name:'Continue to payment' })); assert.equal((await counts()).pay, 1);
     const bookingPath = new URL(page.url()).pathname.replace(/^\/en/, '');
     await control({ fulfillment: 'failed' }); await goto(bookingPath + '?success=true');
     await text('Ticket fulfillment failed. Please contact support for help.').waitFor({ state:'visible', timeout:90000 });
     await text('Invalidated — not valid for admission').waitFor({ state:'visible', timeout:90000 });
+    assert.equal(await page.locator('.event-digital-ticket[data-ticket-state="invalidated"]').count(),1);
+    await page.screenshot({path:'artifacts/event-browser/advanced-invalidated-ticket.png',fullPage:true,animations:'disabled'});
     await absent(text('Valid for admission')); await absent(page.getByRole('button', { name:'Continue to payment' })); assert.equal((await counts()).pay, 0);
     await control({draftMedia:true});
     await goto('/events/fixture?preview_token=fixture-only-landing');
