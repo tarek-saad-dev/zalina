@@ -20,11 +20,14 @@ export function EventAnnouncementView({ announcement, locale, preview = false, e
   const start = details ? formatDate(details.event_starts_at, { hour: "numeric", minute: "2-digit" }) : null;
   const end = details ? formatDate(details.event_ends_at, { hour: "numeric", minute: "2-digit" }) : null;
   const status = details ? ({ sales_not_open: ar ? "قريبًا" : "Coming soon", booking_open: canBook ? (ar ? "الحجز متاح" : "Booking open") : (ar ? "الحجز غير متاح" : "Booking unavailable"), sold_out: ar ? "نفدت التذاكر" : "Sold out", sales_closed: ar ? "أُغلق الحجز" : "Sales closed" })[details.availability_state] : null;
+  const badge = <div className="event-feature__badge"><Sparkles size={15} aria-hidden="true"/><span>{preview ? (ar ? "معاينة" : "Preview") : banner ? (ar ? "فعالية خاصة" : "Special event") : (ar ? "فعالية مميزة" : "Featured event")}</span></div>;
+  const statusBadge = status ? <span className={`event-feature__status${canBook ? " event-feature__status--open" : ""}`}>{!banner && <span className="event-card-status-dot" aria-hidden="true"/>}{status}</span> : null;
   return <section data-event-announcement={announcement.type} className={`event-feature event-feature--${announcement.type}${image ? " event-feature--media" : ""}${preview ? " event-feature--preview" : ""}`} aria-label={ar ? "فعالية مميزة" : "Featured event"}>
     {banner && <div className="event-banner-atmosphere" aria-hidden="true"><div className="event-banner-atmosphere__cover"/><div className="event-banner-atmosphere__glow"/><div className="event-banner-atmosphere__sheen"/></div>}
-    <div className="event-feature__badge"><Sparkles size={15} aria-hidden="true"/><span>{preview ? (ar ? "معاينة" : "Preview") : banner ? (ar ? "فعالية خاصة" : "Special event") : (ar ? "فعالية مميزة" : "Featured event")}</span></div>
+    {!banner && <div className="event-card-atmosphere" aria-hidden="true"><div className="event-card-atmosphere__cover"/><div className="event-card-atmosphere__glow"/><div className="event-card-atmosphere__sheen"/></div>}
+    {banner ? badge : <div className="event-card-top">{badge}{statusBadge}</div>}
     {image && <div className="event-feature__image"><img src={image} alt="" referrerPolicy="no-referrer" decoding="async" /></div>}
-    <div className="event-feature__copy"><h2>{title}</h2>{status && <span className="event-feature__status">{status}</span>}{description && <p>{description}</p>}</div>
+    <div className="event-feature__copy"><h2>{title}</h2>{banner && statusBadge}{description && <p>{description}</p>}</div>
     <div className="event-feature__meta">
       {day && <div><CalendarDays size={18} aria-hidden="true"/><span>{day}{start && !banner && <small>{ar ? "من " : "From "}{start}</small>}</span></div>}
       {banner && start && <div><Clock3 size={17} aria-hidden="true"/><span>{start}{end ? ` – ${end}` : ""}</span></div>}
