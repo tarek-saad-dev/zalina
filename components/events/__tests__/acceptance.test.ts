@@ -27,9 +27,12 @@ describe("Event screen acceptance", () => {
   it("renders card and banner replacements and clears invalid announcements", () => {
     act(() => { rendered = create(React.createElement(EventAnnouncementView, { announcement, locale: "en" })); });
     expect(text()).toContain("First"); expect(text()).toContain("/events/sample");
+    expect(rendered!.root.findAllByProps({className:"event-card-atmosphere__cover"})).toHaveLength(1);
+    expect(rendered!.root.findAllByProps({className:"event-banner-atmosphere__cover"})).toHaveLength(0);
     act(() => rendered!.update(React.createElement(EventAnnouncementView, { announcement: { ...announcement, type: "banner", title_en: "Replacement" }, locale: "en" })));
     expect(text()).toContain("Replacement"); expect(text()).not.toContain("First");
     expect(rendered!.root.findAllByProps({className:"event-banner-atmosphere__cover"})).toHaveLength(1);
+    expect(rendered!.root.findAllByProps({className:"event-card-atmosphere__cover"})).toHaveLength(0);
     act(() => rendered!.update(React.createElement(EventAnnouncementView, { announcement: { ...announcement, landing_path: "//evil.invalid" }, locale: "en" })));
     expect(rendered!.toJSON()).toBeNull();
   });
