@@ -8,6 +8,7 @@ import {
   dedupeGalleryItems,
   filterGalleryItems,
   galleryItemAlt,
+  galleryItemTitle,
   interleaveGalleryCategories,
   type GalleryItem,
 } from "../galleryCatalog";
@@ -471,6 +472,65 @@ describe("buildGalleryCatalog", () => {
     expect(first[0]).toBe("experiences-1");
     expect(first[1]).toBe("zones-10");
     expect(first[2]).toBe("bubbles-20");
+  });
+});
+
+describe("localized gallery labels", () => {
+  function itemFor(locale: "ar" | "en", extras: Partial<MediaAsset>, nameAr = "قبة بسريرين") {
+    return buildGalleryCatalog({
+      locale,
+      experiences: [],
+      zones: [],
+      accommodations: [
+        accommodation({
+          id: 2,
+          name_en: "Two Bed Bubble",
+          name_ar: nameAr,
+          slug_en: "two-bed-bubble",
+          cover_image: asset(21, "https://api.example/media/assets/21", extras),
+        }),
+      ],
+    }).items[0];
+  }
+
+  it("uses translated entity name rather than legacy English slug in Arabic", () => {
+    const item = itemFor("ar", {
+      title: "two-bed-bubble",
+      alt_text: "two-bed-bubble",
+      caption: "Bedroom interior",
+    });
+    expect(galleryItemTitle(item, "ar")).toBe("قبة بسريرين");
+    expect(galleryItemAlt(item, "ar")).toBe("قبة بسريرين");
+  });
+
+  it("prefers explicit localized media labels and keeps title separate from alt", () => {
+    const extras = {
+      title: "two-bed-bubble",
+      title_ar: "إقامة تحت النجوم",
+      title_en: "Stay beneath the stars",
+      alt_text_ar: "سريران بجوار النافذة",
+      alt_text_en: "Two beds by the window",
+    };
+    const ar = itemFor("ar", extras);
+    const en = itemFor("en", extras);
+    expect(galleryItemTitle(ar, "ar")).toBe(extras.title_ar);
+    expect(galleryItemAlt(ar, "ar")).toBe(extras.alt_text_ar);
+    expect(galleryItemTitle(en, "en")).toBe(extras.title_en);
+    expect(galleryItemAlt(en, "en")).toBe(extras.alt_text_en);
+  });
+
+  it("accepts localized legacy captions and excludes filenames", () => {
+    const ar = itemFor("ar", { title: "room.jpg", caption: "إطلالة على القرية" });
+    expect(galleryItemTitle(ar, "ar")).toBe("إطلالة على القرية");
+    const en = itemFor("en", { title: "two-bed-bubble", alt_text: "IMG_1234.jpg" });
+    expect(galleryItemTitle(en, "en")).toBe("Two Bed Bubble");
+    expect(galleryItemAlt(en, "en")).toBe("Two Bed Bubble");
+  });
+
+  it("uses a neutral Arabic label when no Arabic data is available", () => {
+    const item = itemFor("ar", { title: "vendors", alt_text: "vendors" }, "Two Bed Bubble");
+    expect(galleryItemTitle(item, "ar")).toBe("قرية زالينا العربية");
+    expect(galleryItemAlt(item, "ar")).toBe("قرية زالينا العربية");
   });
 });
 
