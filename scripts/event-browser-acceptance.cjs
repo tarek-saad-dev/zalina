@@ -34,6 +34,30 @@ module.exports = async function acceptance(browser) {
           await card.waitFor({state:'visible',timeout:30000});
           await page.waitForFunction(() => document.querySelectorAll('div.fixed.inset-0[class*="z-[9999]"]').length === 0, null, {timeout:30000});
           await page.locator('.lux-hero-headline').waitFor({state:'visible'});
+          if(mode==='card') {
+            const slot=page.locator('.lux-hero-event-slot');
+            await slot.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            await slot.locator('[data-event-announcement="card"]').waitFor({state:'visible'});
+            await page.waitForFunction(()=>document.querySelector('.lux-hero-event-slot')?.getAttribute('data-event-card-reveal')==='revealed',null,{timeout:30000});
+            assert.equal(await slot.getAttribute('data-event-card-in-view'),'true');
+            assert.equal(await page.locator('[data-zalina-loading-overlay]').count(),0);
+            await card.evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+            assert.equal(await card.locator('.event-card-atmosphere__glow').evaluate(el=>getComputedStyle(el).animationPlayState),'running');
+            if(width===390) {
+              const image=await card.locator('.event-feature__image').boundingBox(), copy=await card.locator('.event-feature__copy').boundingBox(), whole=await card.boundingBox();
+              assert.ok(image&&copy&&whole);
+              assert.ok(ar?copy.x+copy.width<=image.x+1:image.x+image.width<=copy.x+1,'Compact image and copy must be side-by-side');
+              assert.ok(whole.height<=350,'Compact card unexpectedly tall');
+              assert.ok(image.width<=112,'Compact thumbnail unexpectedly wide');
+              assert.equal(await card.locator('.event-feature__copy p').evaluate(el=>getComputedStyle(el).display),'none','Compact card should show essentials, not clipped description');
+            }
+            await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
+            await page.waitForFunction(()=>document.querySelector('.lux-hero-event-slot')?.getAttribute('data-event-card-in-view')==='false');
+            assert.equal(await card.locator('.event-card-atmosphere__glow').evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
+            await slot.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            await page.waitForFunction(()=>document.querySelector('.lux-hero-event-slot')?.getAttribute('data-event-card-in-view')==='true');
+            assert.equal(await slot.getAttribute('data-event-card-reveal'),'revealed','Entrance must not reset');
+          }
           await card.locator('img').evaluate(img=>img.decode());
           if(mode==='banner') {
             const cover=card.locator('.event-banner-atmosphere__cover');

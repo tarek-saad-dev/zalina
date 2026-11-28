@@ -24,14 +24,14 @@ export function EventAnnouncementView({ announcement, locale, preview = false, e
   const statusBadge = status ? <span className={`event-feature__status${canBook ? " event-feature__status--open" : ""}`}>{!banner && <span className="event-card-status-dot" aria-hidden="true"/>}{status}</span> : null;
   return <section data-event-announcement={announcement.type} className={`event-feature event-feature--${announcement.type}${image ? " event-feature--media" : ""}${preview ? " event-feature--preview" : ""}`} aria-label={ar ? "فعالية مميزة" : "Featured event"}>
     {banner && <div className="event-banner-atmosphere" aria-hidden="true"><div className="event-banner-atmosphere__cover"/><div className="event-banner-atmosphere__glow"/><div className="event-banner-atmosphere__sheen"/></div>}
-    {!banner && <div className="event-card-atmosphere" aria-hidden="true"><div className="event-card-atmosphere__cover"/><div className="event-card-atmosphere__glow"/><div className="event-card-atmosphere__sheen"/></div>}
+    {!banner && <div className="event-card-atmosphere" aria-hidden="true"><div className="event-card-atmosphere__cover"/><div className="event-card-atmosphere__glow"/><div className="event-card-atmosphere__sheen"/><div className="event-card-atmosphere__sparkles"><i/><i/><i/><i/></div></div>}
     {banner ? badge : <div className="event-card-top">{badge}{statusBadge}</div>}
     {image && <div className="event-feature__image"><img src={image} alt="" referrerPolicy="no-referrer" decoding="async" /></div>}
     <div className="event-feature__copy"><h2>{title}</h2>{banner && statusBadge}{description && <p>{description}</p>}</div>
     <div className="event-feature__meta">
       {day && <div><CalendarDays size={18} aria-hidden="true"/><span>{day}{start && !banner && <small>{ar ? "من " : "From "}{start}</small>}</span></div>}
       {banner && start && <div><Clock3 size={17} aria-hidden="true"/><span>{start}{end ? ` – ${end}` : ""}</span></div>}
-      {!preview && <div><MapPin size={18} aria-hidden="true"/><span>{ar ? "قرية زالينا العربية" : "Zalina Arabian Village"}<small>{ar ? "الأقصر، مصر" : "Luxor, Egypt"}</small></span></div>}
+      {!preview && <div><MapPin size={18} aria-hidden="true"/><span><span className="event-feature__venue">{ar ? "قرية زالينا العربية" : "Zalina Arabian Village"}</span><small>{ar ? "الأقصر، مصر" : "Luxor, Egypt"}</small></span></div>}
     </div>
     {!preview && path && <div className="event-feature__actions">
       {canBook && <Link href={path+"#event-packages"} className="event-feature__primary">{ar ? "احجز الآن" : "Book now"}<ArrowRight size={17} className="rtl:-scale-x-100" aria-hidden="true"/></Link>}
