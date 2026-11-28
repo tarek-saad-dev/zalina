@@ -4197,7 +4197,7 @@ html[lang="ar"] .signature-panels-section .signature-panel-caption {
   .event-feature--card.event-feature--media .event-feature__copy {grid-column:2;}
   .event-feature--card .event-feature__copy h2 {font-size:clamp(1.2rem,4.65vw,1.65rem);line-height:1.2;text-wrap:initial;}
   [dir="rtl"] .event-feature--card .event-feature__copy h2 {font-size:clamp(1rem,4vw,1.35rem);line-height:1.55;}
-  .event-feature--card .event-feature__copy p {font-size:11px;line-height:1.5;margin-top:5px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+  .event-feature--card .event-feature__copy p {display:none;}
   .event-feature--card .event-feature__meta {grid-column:1/-1;grid-row:3;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px 10px;padding-top:8px;}
   .event-feature--card .event-feature__meta>div {font-size:10px;gap:5px;align-items:flex-start;}
   .event-feature--card .event-feature__meta>div svg {width:15px;height:15px;}

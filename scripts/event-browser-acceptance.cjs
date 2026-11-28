@@ -49,6 +49,7 @@ module.exports = async function acceptance(browser) {
               assert.ok(ar?copy.x+copy.width<=image.x+1:image.x+image.width<=copy.x+1,'Compact image and copy must be side-by-side');
               assert.ok(whole.height<=350,'Compact card unexpectedly tall');
               assert.ok(image.width<=112,'Compact thumbnail unexpectedly wide');
+              assert.equal(await card.locator('.event-feature__copy p').evaluate(el=>getComputedStyle(el).display),'none','Compact card should show essentials, not clipped description');
             }
             await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
             await page.waitForFunction(()=>document.querySelector('.lux-hero-event-slot')?.getAttribute('data-event-card-in-view')==='false');
