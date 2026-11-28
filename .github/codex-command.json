@@ -1,6 +1,6 @@
 {
-  "action": "EXECUTE",
-  "number": 32,
+  "action": "REVIEW",
+  "number": 51,
   "requested_by": "tarek-saad-dev",
-  "request_id": "issue-32-production-events-smoke-1"
+  "request_id": "pr-51-cinematic-scroll-review-1"
 }
