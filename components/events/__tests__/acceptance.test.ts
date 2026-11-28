@@ -102,6 +102,11 @@ describe("Event screen acceptance", () => {
     await act(async () => { rendered = create(React.createElement(EventLanding, { event, locale: "en", preview: false })); });
     expect(text()).toContain("may have been created"); expect(rendered!.root.findAllByType("button").every(b => b.props.children !== "Book now")).toBe(true);
   });
+  it("renders pending checkout with a server deadline without claiming confirmation", () => {
+    const pending = { ...booking, status:"pending_payment", total:"12.50", requires_payment:true, hold_expires_at:"2099-01-01T00:00:00Z" };
+    act(() => { rendered = create(React.createElement(EventBookingStatus,{reference:pending.booking_reference,locale:"en",booking:pending,refresh:vi.fn(async()=>undefined),fresh:true,inFlight:{current:false}})); });
+    expect(text()).toContain("Payment window remaining"); expect(text()).toContain("Continue to payment"); expect(text()).not.toContain("Your reservation is confirmed"); expect(mocks.pay).not.toHaveBeenCalled();
+  });
   it("does not offer payment after the hold expires", () => {
     const expired = { ...booking, status: "pending_payment", total: "12.50", requires_payment: true, hold_expires_at: "2000-01-01T00:00:00Z" };
     act(() => { rendered = create(React.createElement(EventBookingStatus, { reference: "EV-TEST-1", locale: "en", booking: expired, refresh: vi.fn(async () => undefined), fresh: true, inFlight: { current: false } })); });
@@ -140,6 +145,8 @@ describe("Event screen acceptance", () => {
     const tickets = [{ ticket_code: "T-1", package_name_en: "Table", package_name_ar: null, guests_per_package: 2, status: "valid" as const }, { ticket_code: "T-2", package_name_en: null, package_name_ar: null, guests_per_package: null, status: "invalidated" as const }];
     const props: React.ComponentProps<typeof EventBookingStatus> = { reference: "EV-TEST-1", locale: "en", booking: { ...booking, status: "paid", ticket_fulfillment_status: "processing" as const, tickets }, refresh: vi.fn(async () => undefined), fresh: true, inFlight: { current: false } };
     act(() => { rendered = create(React.createElement(EventBookingStatus, props)); });
+    expect(rendered!.root.findAllByProps({"data-ticket-state":"valid"})).toHaveLength(1);
+    expect(rendered!.root.findAllByProps({"data-ticket-state":"invalidated"})).toHaveLength(1);
     expect(text()).toContain("being prepared"); expect(text()).toContain("Valid for admission"); expect(text()).toContain("Invalidated"); expect(text()).not.toContain("Continue to payment");
     act(() => rendered!.update(React.createElement(EventBookingStatus, { ...props, booking: { ...props.booking, ticket_fulfillment_status: "failed" as const } })));
     expect(text()).toContain("contact support"); expect(text()).not.toContain("Continue to payment");

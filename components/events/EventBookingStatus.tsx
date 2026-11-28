@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { CalendarDays, Check, Clock3, CreditCard, Mail, ShieldCheck, Ticket, Users, Sparkles, CircleAlert } from "lucide-react";
 import type { EventBooking } from "@/lib/api/events";
 import { canPayEventBooking, eventDeadlinePassed } from "@/lib/api/event-view";
 import { eventLandingPath } from "@/lib/api/events";
@@ -45,14 +46,79 @@ export function EventBookingStatus({ reference, locale, booking, refresh, fresh,
   const mayPay = now > 0 && booking.booking_reference === reference && canPayEventBooking(booking, fresh && !paymentError);
   const expired = booking.status === "expired" || (booking.status === "pending_payment" && eventDeadlinePassed(booking.hold_expires_at, booking.payment_expires_at));
   const newBookingPath = expired && booking.event_edition && !booking.event_edition.is_cancelled ? eventLandingPath(`/events/${booking.event_edition.slug}`, booking.event_edition.slug) : null;
-  return <main className="page-atmosphere min-h-screen px-4 pb-20 pt-24 text-[var(--zalina-text)] sm:px-6 md:pt-32"><div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-[var(--border-gold-soft)] bg-[var(--bg-surface)] p-5 shadow-xl sm:p-8"><h1 className="text-3xl">{ar ? "حالة الحجز" : "Booking status"}</h1>{!booking && <p>{ar ? "جارٍ تحميل الحجز…" : "Loading booking…"}</p>}{booking && <><p>{ar ? "رقم الحجز" : "Booking reference"}: {booking.booking_reference}</p><p role="status" aria-atomic="true">{ar ? "الحالة" : "Status"}: {({ pending_payment: ar ? "بانتظار الدفع" : "Awaiting payment", paid: ar ? "تم الدفع" : "Paid", confirmed: ar ? "مؤكد" : "Confirmed", expired: ar ? "منتهي" : "Expired", cancelled: ar ? "ملغى" : "Cancelled", failed: ar ? "فشل" : "Failed" } as Record<string, string>)[booking.status] || booking.status}</p><p>{ar ? "الإجمالي المؤكد" : "Confirmed total"}: {booking.total} {booking.currency}</p><p>{ar ? "عدد الضيوف المؤكد" : "Confirmed guests"}: {booking.guests}</p>{booking.event_edition && <><h2 className="text-xl">{ar ? booking.event_edition.name_ar : booking.event_edition.name_en}</h2>{booking.event_edition.event_starts_at && <p>{new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(booking.event_edition.event_starts_at))}</p>}</>}
-    {booking.event_edition?.admission_opens_at && <p>{ar ? "الدخول" : "Admission"}: {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(booking.event_edition.admission_opens_at))}</p>}
-    {booking.event_items?.map(item => <p key={item.package_id}>{ar ? item.package_name_ar : item.package_name_en} × {item.quantity_active}</p>)}
-    {booking.ticket_fulfillment_status === "failed" && <p role="alert">{ar ? "تعذر إصدار التذاكر. يرجى التواصل مع الدعم." : "Ticket fulfillment failed. Please contact support for help."}</p>}
-    {(booking.ticket_fulfillment_status === "pending" || booking.ticket_fulfillment_status === "processing") && <p role="status">{ar ? "جارٍ تجهيز التذاكر." : "Your tickets are being prepared."}</p>}
-    {booking.tickets?.map(ticket => <div key={ticket.ticket_code} className="min-w-0 break-words rounded-xl border border-[var(--border-gold-soft)] bg-white/5 p-5 leading-relaxed"><p>{(ar ? ticket.package_name_ar : ticket.package_name_en) ?? (ar ? "تذكرة فعالية" : "Event ticket")}</p><p>{ticket.status === "valid" ? (ar ? "صالحة للدخول" : "Valid for admission") : (ar ? "ملغاة وغير صالحة للدخول" : "Invalidated — not valid for admission")}</p><p>{ticket.ticket_code}</p>{ticket.guests_per_package !== null && <p>{ticket.guests_per_package} {ar ? "ضيوف" : "guests"}</p>}{ticket.valid_from && <p>{ar ? "صالحة من" : "Valid from"}: {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(ticket.valid_from))}</p>}{ticket.valid_to && <p>{ar ? "حتى" : "Until"}: {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(ticket.valid_to))}</p>}</div>)}
-    {!!booking.tickets?.length && <p>{ar ? "ستجد ملف التذاكر PDF في رسالة البريد الإلكتروني." : "Your ticket PDF is sent as an email attachment."}</p>}
-    {expired && <p role="status" className="rounded-lg border border-white/15 p-4">{ar ? "انتهت مهلة الدفع. يمكنك بدء حجز جديد حسب التوافر." : "The payment window has ended. You can start a new booking subject to availability."}</p>}
-    {newBookingPath && <a href={`/${locale}${newBookingPath}`} className="inline-flex min-h-12 items-center rounded-lg border border-[var(--zalina-gold)] px-5 py-3 text-[var(--zalina-gold-highlight)]">{ar ? "حجز جديد" : "Start a new booking"}</a>}
-    {mayPay && <button disabled={busy} onClick={() => void pay()} className="min-h-12 w-full rounded-lg bg-[var(--zalina-gold)] px-6 py-3 font-semibold text-black hover:bg-[var(--zalina-gold-highlight)] disabled:opacity-40 sm:w-auto">{ar ? "المتابعة للدفع" : "Continue to payment"}</button>}</>}{message && <p role="alert">{message}</p>}<button className="block min-h-12 rounded-lg px-3 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--zalina-gold)]" disabled={busy} onClick={() => { void refresh(); }}>{ar ? "تحديث" : "Refresh"}</button></div></main>;
+  const confirmed = booking.status === "confirmed";
+  const paid = booking.status === "paid";
+  const pending = booking.status === "pending_payment" && !expired;
+  const readyTickets = booking.tickets?.filter(t => t.status === "valid").length ?? 0;
+  const completed = confirmed && booking.ticket_fulfillment_status === "completed" && readyTickets > 0;
+  const success = confirmed && fresh;
+  const preparing = booking.ticket_fulfillment_status === "pending" || booking.ticket_fulfillment_status === "processing";
+  const failed = booking.ticket_fulfillment_status === "failed";
+  const blocked = expired || ["cancelled","failed","no_show"].includes(booking.status);
+  const format = (value: string) => new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(value));
+  const deadlines = [booking.hold_expires_at, booking.payment_expires_at].filter((v): v is string => typeof v === "string" && Number.isFinite(Date.parse(v))).map(v => Date.parse(v));
+  const seconds = deadlines.length ? Math.max(0, Math.ceil((Math.min(...deadlines)-now)/1000)) : null;
+  const timerText = seconds === null ? null : [Math.floor(seconds/3600), Math.floor((seconds%3600)/60), seconds%60].map(v=>String(v).padStart(2,"0")).join(":");
+  const stateLabel = ({ pending_payment: ar ? "بانتظار الدفع" : "Awaiting payment", paid: ar ? "تم الدفع" : "Paid", confirmed: ar ? "مؤكد" : "Confirmed", expired: ar ? "منتهي" : "Expired", cancelled: ar ? "ملغى" : "Cancelled", failed: ar ? "فشل" : "Failed", no_show: ar ? "لم يحضر" : "No show" } as Record<string,string>)[booking.status] || booking.status;
+  const heading = blocked ? (ar ? "راجع حالة حجزك" : "Review your reservation") : confirmed ? (ar ? "حجزك مؤكد" : "Your reservation is confirmed") : paid ? (ar ? "تم استلام الدفع" : "Payment received") : (ar ? "أكمل حجزك" : "Complete your reservation");
+  return <main className="event-checkout" data-event-checkout-state={blocked?"blocked":success?"confirmed":paid?"paid":pending?"pending":"waiting"}>
+    <div className="event-checkout-atmosphere" aria-hidden="true"><i/><i/><i/><i/><span/></div>
+    <div className="event-checkout-container">
+      <header className="event-checkout-hero">
+        <div className="event-checkout-kicker"><span/><Sparkles size={15} aria-hidden="true"/>{ar?"فعاليات زالينا":"ZALINA · EVENTS"}<span/></div>
+        <div className="event-checkout-symbol" aria-hidden="true">{success?<Check size={32}/>:blocked?<CircleAlert size={30}/>:pending?<CreditCard size={30}/>:<Ticket size={30}/>}</div>
+        <h1>{heading}</h1>
+        <p className="event-checkout-status" role="status" aria-atomic="true">{ar ? "الحالة" : "Status"}: {stateLabel}</p>
+        {!fresh && <p className="event-checkout-muted" role="status">{ar?"يتم تحديث حالة الحجز.":"Updating reservation status."}</p>}
+        {booking.event_edition && <h2>{ar ? booking.event_edition.name_ar : booking.event_edition.name_en}</h2>}
+      </header>
+      <ol className="event-checkout-steps" aria-label={ar?"مراحل الحجز":"Reservation stages"}>
+        <li data-complete="true"><span><Check size={17} aria-hidden="true"/></span>{ar?"تم إنشاء الحجز":"Reservation created"}</li>
+        <li data-complete={String(confirmed||paid)} aria-current={pending?"step":undefined}><span>{confirmed||paid?<Check size={17} aria-hidden="true"/>:<CreditCard size={17} aria-hidden="true"/>}</span>{ar?"تأكيد الحجز":"Confirmation"}</li>
+        <li data-complete={String(completed)} aria-current={preparing&&(paid||confirmed)&&!blocked?"step":undefined}><span>{completed?<Check size={17} aria-hidden="true"/>:<Ticket size={17} aria-hidden="true"/>}</span>{ar?"إصدار التذاكر":"Tickets issued"}</li>
+      </ol>
+      <div className="event-checkout-grid">
+        <section className="event-checkout-panel event-checkout-details" aria-label={ar?"تفاصيل الحجز":"Reservation details"}>
+          <div className="event-checkout-eyebrow">{ar?"ملخص الحجز":"YOUR RESERVATION"}</div>
+          <h2>{ar?"تفاصيل الحجز":"Reservation details"}</h2>
+          <div className="event-checkout-reference"><span>{ar ? "رقم الحجز" : "Booking reference"}</span><bdi>{booking.booking_reference}</bdi></div>
+          {booking.event_edition?.event_starts_at && <div className="event-checkout-detail"><CalendarDays size={20} aria-hidden="true"/><div><small>{ar?"موعد الفعالية":"Event date"}</small><p>{format(booking.event_edition.event_starts_at)}</p></div></div>}
+          {booking.event_edition?.admission_opens_at && <div className="event-checkout-detail"><Clock3 size={20} aria-hidden="true"/><div><small>{ar ? "الدخول" : "Admission"}</small><p>{format(booking.event_edition.admission_opens_at)}</p></div></div>}
+          <div className="event-checkout-detail"><Users size={20} aria-hidden="true"/><p>{ar ? "عدد الضيوف المؤكد" : "Confirmed guests"}: {booking.guests}</p></div>
+          {!!booking.event_items?.length && <div className="event-checkout-items">{booking.event_items.map(item => <div key={item.package_id}><span>{ar ? item.package_name_ar : item.package_name_en} × {item.quantity_active}</span></div>)}</div>}
+          <div className="event-checkout-total"><span>{ar ? "الإجمالي المؤكد" : "Confirmed total"}</span><strong><bdi>{booking.total} {booking.currency}</bdi></strong></div>
+        </section>
+        <section className="event-checkout-panel event-checkout-action" aria-label={ar?"الخطوة التالية":"Next step"}>
+          <div className="event-checkout-eyebrow">{ar?"الخطوة التالية":"NEXT STEP"}</div>
+          <h2>{pending?(ar?"إتمام الدفع":"Complete payment"):blocked?(ar?"حالة الحجز":"Reservation status"):(ar?"تذاكر الفعالية":"Event tickets")}</h2>
+          {pending && timerText && <div className="event-checkout-clock"><Clock3 size={21} aria-hidden="true"/><div><span>{ar?"الوقت المتبقي للدفع":"Payment window remaining"}</span><bdi>{timerText}</bdi></div></div>}
+          {pending && <p className="event-checkout-muted">{ar?"يتم تأكيد الدفع من خلال بوابة الدفع. لا يتم تأكيد الحجز قبل تحديث حالته.":"Payment is handled by the payment provider. Your reservation status is verified before confirmation."}</p>}
+          {failed && <p role="alert" className="event-checkout-notice event-checkout-notice--warning">{ar ? "تعذر إصدار التذاكر. يرجى التواصل مع الدعم." : "Ticket fulfillment failed. Please contact support for help."}</p>}
+          {preparing && <p role="status" className="event-checkout-notice">{ar ? "جارٍ تجهيز التذاكر." : "Your tickets are being prepared."}</p>}
+          {completed && !blocked && <p className="event-checkout-notice">{ar?"تم إصدار تذاكرك. راجع تفاصيل الدخول أدناه.":"Your tickets are issued. Review the admission details below."}</p>}
+          {!pending && !blocked && !preparing && !failed && !completed && <p className="event-checkout-muted">{ar?"راجع حالة الحجز والتذاكر الموضحة في الصفحة.":"Review the reservation and ticket status shown on this page."}</p>}
+          {expired && <p role="status" className="event-checkout-notice event-checkout-notice--warning">{ar ? "انتهت مهلة الدفع. يمكنك بدء حجز جديد حسب التوافر." : "The payment window has ended. You can start a new booking subject to availability."}</p>}
+          {newBookingPath && <a href={`/${locale}${newBookingPath}`} className="event-checkout-primary">{ar ? "حجز جديد" : "Start a new booking"}</a>}
+          {mayPay && <button type="button" disabled={busy} onClick={() => void pay()} className="event-checkout-primary">{ar ? "المتابعة للدفع" : "Continue to payment"}</button>}
+          {message && <p role="alert" className="event-checkout-notice event-checkout-notice--warning">{message}</p>}
+          <button type="button" className="event-checkout-refresh" disabled={busy} onClick={() => { void refresh(); }}>{ar ? "تحديث" : "Refresh"}</button>
+          {pending && <p className="event-checkout-security"><ShieldCheck size={16} aria-hidden="true"/>{ar?"تتم مراجعة حالة الدفع قبل تأكيد الحجز":"Payment status is verified before confirmation"}</p>}
+        </section>
+      </div>
+      {!!booking.tickets?.length && <section className="event-checkout-ticket-section" aria-labelledby="event-digital-tickets">
+        <div className="event-checkout-kicker"><span/><Ticket size={16} aria-hidden="true"/>{ar?"دخول الفعالية":"ADMISSION"}<span/></div>
+        <h2 id="event-digital-tickets">{ar?"تذاكرك الرقمية":"Your digital tickets"}</h2>
+        <div className="event-checkout-tickets">{booking.tickets.map((ticket,index)=><article key={ticket.ticket_code} className="event-digital-ticket" data-ticket-state={ticket.status}>
+          <div className="event-ticket-head"><span>ZALINA</span><small>{ar?"تذكرة":"TICKET"} {String(index+1).padStart(2,"0")}</small></div>
+          <div className="event-ticket-body"><h3>{(ar ? ticket.package_name_ar : ticket.package_name_en) ?? (ar ? "تذكرة فعالية" : "Event ticket")}</h3>
+          <p className="event-ticket-status">{ticket.status === "valid" ? (ar ? "صالحة للدخول" : "Valid for admission") : (ar ? "ملغاة وغير صالحة للدخول" : "Invalidated — not valid for admission")}</p>
+          {ticket.guests_per_package != null && <p className="event-ticket-meta"><Users size={16} aria-hidden="true"/>{ticket.guests_per_package} {ar ? "ضيوف" : "guests"}</p>}
+          {ticket.valid_from && <p className="event-ticket-meta">{ar ? "صالحة من" : "Valid from"}: {format(ticket.valid_from)}</p>}
+          {ticket.valid_to && <p className="event-ticket-meta">{ar ? "حتى" : "Until"}: {format(ticket.valid_to)}</p>}</div>
+          <div className="event-ticket-stub"><small>{ar?"رمز التذكرة":"TICKET CODE"}</small><bdi>{ticket.ticket_code}</bdi></div>
+        </article>)}</div>
+        <p className="event-ticket-email"><Mail size={18} aria-hidden="true"/>{ar ? "ستجد ملف التذاكر PDF في رسالة البريد الإلكتروني." : "Your ticket PDF is sent as an email attachment."}</p>
+      </section>}
+    </div>
+  </main>;
 }
