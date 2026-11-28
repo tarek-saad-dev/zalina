@@ -21,6 +21,7 @@ export function EventAnnouncementView({ announcement, locale, preview = false, e
   const end = details ? formatDate(details.event_ends_at, { hour: "numeric", minute: "2-digit" }) : null;
   const status = details ? ({ sales_not_open: ar ? "قريبًا" : "Coming soon", booking_open: canBook ? (ar ? "الحجز متاح" : "Booking open") : (ar ? "الحجز غير متاح" : "Booking unavailable"), sold_out: ar ? "نفدت التذاكر" : "Sold out", sales_closed: ar ? "أُغلق الحجز" : "Sales closed" })[details.availability_state] : null;
   return <section data-event-announcement={announcement.type} className={`event-feature event-feature--${announcement.type}${image ? " event-feature--media" : ""}${preview ? " event-feature--preview" : ""}`} aria-label={ar ? "فعالية مميزة" : "Featured event"}>
+    {banner && <div className="event-banner-atmosphere" aria-hidden="true"><div className="event-banner-atmosphere__cover"/><div className="event-banner-atmosphere__glow"/><div className="event-banner-atmosphere__sheen"/></div>}
     <div className="event-feature__badge"><Sparkles size={15} aria-hidden="true"/><span>{preview ? (ar ? "معاينة" : "Preview") : banner ? (ar ? "فعالية خاصة" : "Special event") : (ar ? "فعالية مميزة" : "Featured event")}</span></div>
     {image && <div className="event-feature__image"><img src={image} alt="" referrerPolicy="no-referrer" decoding="async" /></div>}
     <div className="event-feature__copy"><h2>{title}</h2>{status && <span className="event-feature__status">{status}</span>}{description && <p>{description}</p>}</div>

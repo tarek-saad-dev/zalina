@@ -35,6 +35,19 @@ module.exports = async function acceptance(browser) {
           await page.waitForFunction(() => document.querySelectorAll('div.fixed.inset-0[class*="z-[9999]"]').length === 0, null, {timeout:30000});
           await page.locator('.lux-hero-headline').waitFor({state:'visible'});
           await card.locator('img').evaluate(img=>img.decode());
+          if(mode==='banner') {
+            const cover=card.locator('.event-banner-atmosphere__cover');
+            assert.equal(await cover.count(),1);
+            assert.match(await cover.evaluate(el=>getComputedStyle(el).backgroundImage),/event-banner-atmosphere\.svg/);
+            const asset=await context.request.get('http://127.0.0.1:3000/assets/event-banner-atmosphere.svg');
+            assert.equal(asset.status(),200);
+            assert.equal(await card.locator('.event-feature__image img').count(),1,'CMS image must remain separate');
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await card.locator('.event-banner-atmosphere__glow').evaluate(el=>getComputedStyle(el).animationName),'none');
+            await page.emulateMedia({reducedMotion:'no-preference'});
+            // Wait for finite entrance animations before measuring geometry.
+            await card.evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          } else assert.equal(await card.locator('.event-banner-atmosphere').count(),0);
           await card.getByRole('link',{name:ar?'احجز الآن':'Book now',exact:true}).waitFor({state:'visible',timeout:15000});
           assert.equal(await page.locator('html').getAttribute('dir'),ar?'rtl':'ltr');
           assert.ok(await card.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.width>100&&r.height>100;}),'Announcement outside viewport width');
