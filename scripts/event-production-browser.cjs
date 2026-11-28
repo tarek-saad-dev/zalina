@@ -118,9 +118,34 @@ async function get(context,path,locale) {
           assert.equal(await page.locator('.event-hero-atmosphere>span').evaluate(el=>getComputedStyle(el).animationName),'none');
           await page.emulateMedia({reducedMotion:'no-preference'});
           await page.locator('.event-landing-hero').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          const title=page.locator('.event-poster-title-mask h1');
+          assert.equal(await title.count(),1,'V3 poster heading missing');
+          assert.equal(await title.getAttribute('aria-label'),ar?event.name_ar:event.name_en);
+          assert.ok(await title.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const r=range.getBoundingClientRect(),box=el.closest('.event-poster-title-mask').getBoundingClientRect();return r.left>=box.left-2&&r.right<=box.right+2&&r.top>=box.top-2&&r.bottom<=box.bottom+2;}),'Event title outside poster frame');
+          assert.equal(await page.locator('.event-poster-outline').count(),1);
+          assert.notEqual(await page.locator('.event-landing-hero__details').evaluate(el=>getComputedStyle(el).backdropFilter),'none','Glass metadata missing');
+          const schedule=[event.admission_opens_at,event.event_starts_at,event.admission_closes_at,event.event_ends_at].filter(v=>typeof v==='string'&&Number.isFinite(Date.parse(v))).sort((a,b)=>Date.parse(a)-Date.parse(b));
+          assert.deepEqual(await page.locator('.event-schedule-track time').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('datetime'))),schedule,'Schedule differs from authoritative timestamps');
+          await page.evaluate(()=>window.scrollTo({top:180,behavior:'instant'}));
+          await page.waitForFunction(()=>Number.parseFloat(document.querySelector('.event-landing')?.style.getPropertyValue('--event-scroll-y')||'0')>0);
+          await page.emulateMedia({reducedMotion:'reduce'});
+          await page.waitForFunction(()=>document.querySelector('.event-landing')?.style.getPropertyValue('--event-scroll-y')==='0px');
+          await page.emulateMedia({reducedMotion:'no-preference'});
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+          await page.locator('.event-landing-hero').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          console.log('PASS LIVE V3 POSTER SCROLL AND SCHEDULE '+tag+' schedule_entries='+schedule.length);
           console.log('PASS LIVE IMMERSIVE HERO '+tag);
           await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
           await page.screenshot({path:artifact+'/'+tag+'-landing-hero.png',animations:'disabled'});
+          if(schedule.length){
+            await page.locator('.event-schedule-section').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            await page.locator('.event-schedule-section').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+            await page.locator('.event-schedule-section').screenshot({path:artifact+'/'+tag+'-schedule.png',animations:'disabled'});
+          }
+          await page.locator('.event-journey-nav a[href="#event-packages"]').click();
+          await page.waitForFunction(()=>document.querySelector('.event-journey-nav a[href="#event-packages"]')?.getAttribute('aria-current')==='location');
+          assert.ok(await page.locator('.event-booking-intro').evaluate(el=>{const r=el.getBoundingClientRect(),nav=document.querySelector('.event-journey-nav').getBoundingClientRect();return r.top>=nav.bottom-4&&r.top<innerHeight;}),'Package section obscured by sticky navigation');
+          console.log('PASS LIVE V3 SECTION NAV '+tag);
           assert.equal(await page.locator('.event-order-panel').evaluate(el=>getComputedStyle(el).position),viewport.width===1440?'sticky':'static');
           console.log('PASS LIVE LANDING HERO AND SUMMARY '+tag);
           const buy=page.getByRole('button',{name:ar?'احجز الآن':'Book now',exact:true});
