@@ -89,6 +89,7 @@ function GlimpseCard({
   size: (typeof LAYOUT_SIZES)[number];
   isMobile: boolean;
 }) {
+  const captionDir = useLocale() === "ar" ? "rtl" : "ltr";
   const dims = getCardDimensions(size, isMobile);
   const borderRadius = getBorderRadius(size);
   const alt = item.alt || item.title;
@@ -137,7 +138,8 @@ function GlimpseCard({
         />
 
         <div
-          className="absolute bottom-0 left-0 right-0 p-4 pointer-events-none"
+          dir={captionDir}
+          className="absolute bottom-0 left-0 right-0 p-4 pointer-events-none text-start"
           style={{
             background:
               "linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 100%)",
@@ -487,6 +489,10 @@ export function GlimpseGallery({ items = [] }: GlimpseGalleryProps) {
 
         <div
           ref={viewportRef}
+          // The infinite track uses physical X offsets in (-loopWidth, 0].
+          // Anchor it at the left in both locales; RTL autoplay still uses flowSign.
+          // Native scrolling (reduced motion) keeps the reading direction.
+          dir={prefersReduced && isArabic ? "rtl" : "ltr"}
           className={`relative overflow-hidden select-none ${
             isDragging ? "cursor-grabbing" : "cursor-grab"
           }`}
