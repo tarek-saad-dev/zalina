@@ -29,6 +29,7 @@ describe("Event screen acceptance", () => {
     expect(text()).toContain("First"); expect(text()).toContain("/events/sample");
     act(() => rendered!.update(React.createElement(EventAnnouncementView, { announcement: { ...announcement, type: "banner", title_en: "Replacement" }, locale: "en" })));
     expect(text()).toContain("Replacement"); expect(text()).not.toContain("First");
+    expect(rendered!.root.findAllByProps({className:"event-banner-atmosphere__cover"})).toHaveLength(1);
     act(() => rendered!.update(React.createElement(EventAnnouncementView, { announcement: { ...announcement, landing_path: "//evil.invalid" }, locale: "en" })));
     expect(rendered!.toJSON()).toBeNull();
   });
