@@ -152,7 +152,7 @@ function GlimpseCard({
               fontSize: isMobile ? "0.8rem" : undefined,
             }}
           >
-            {alt}
+            {item.title}
           </p>
         </div>
       </div>
