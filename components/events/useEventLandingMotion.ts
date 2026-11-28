@@ -2,56 +2,60 @@
 
 import { useEffect, type RefObject } from "react";
 
-/** Progressive enhancement: content remains visible without JS; animate once per
- * viewport exposure, never delay interactive checkout or create API requests. */
 export function useEventLandingMotion(root: RefObject<HTMLElement>, slug: string) {
   useEffect(() => {
-    const element = root.current;
-    if (!element || typeof window === "undefined") return;
-    let disposed = false;
-    let observer: IntersectionObserver | undefined;
-    let mutation: MutationObserver | undefined;
-    let summaryObserver: IntersectionObserver | undefined;
-    let heroStarted = false;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const begin = () => {
-      if (disposed || heroStarted || document.querySelector("[data-zalina-loading-overlay]")) return;
-      heroStarted = true;
-      element.dataset.eventHeroReady = "true";
+    const el = root.current;
+    if (!el || typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let disposed = false, started = false, frame = 0;
+    let summary: Element | null = null;
+    const hero = el.querySelector<HTMLElement>(".event-landing-hero");
+    const nav = el.querySelector<HTMLElement>(".event-journey-nav");
+    const links = Array.from(nav?.querySelectorAll<HTMLAnchorElement>("a[href^='#']") || []);
+    const clamp = (n: number) => Math.max(0,Math.min(1,n));
+    const update = () => {
+      frame = 0;
+      if (disposed) return;
+      const h = hero?.getBoundingClientRect();
+      const visible = Boolean(h && h.bottom > 0 && h.top < window.innerHeight);
+      el.dataset.eventHeroVisible = String(visible);
+      const progress = h ? clamp(-h.top / Math.max(h.height,1)) : 0;
+      el.style.setProperty("--event-scroll-y", mq.matches ? "0px" : (progress*72).toFixed(2)+"px");
+      el.style.setProperty("--event-scroll-progress", String(progress));
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty("--event-page-progress",String(clamp(-rect.top / Math.max(rect.height-window.innerHeight,1))));
+      let active: HTMLAnchorElement | undefined;
+      for (const link of links) {
+        const target = document.getElementById(link.hash.slice(1));
+        if (target && target.getBoundingClientRect().top <= Math.min(240,window.innerHeight*.38)) active=link;
+      }
+      for (const link of links) { if (link===active) link.setAttribute("aria-current","location"); else link.removeAttribute("aria-current"); }
     };
-    if (typeof MutationObserver !== "undefined") {
-      mutation = new MutationObserver(begin);
-      mutation.observe(document.body, { childList: true, subtree: true });
-    }
-    begin();
-    const safety = window.setTimeout(() => {
-      if (!disposed && !heroStarted) { heroStarted = true; element.dataset.eventHeroReady = "true"; }
-    }, 6500);
-    if (typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          (entry.target as HTMLElement).dataset.eventSeen = "true";
-          observer?.unobserve(entry.target);
-        }
-      }, { threshold: 0.08 });
-      element.querySelectorAll("[data-event-reveal]").forEach(node => observer?.observe(node));
-      summaryObserver = new IntersectionObserver(entries => {
-        element.dataset.eventSummaryVisible = entries.some(entry => entry.isIntersecting) ? "true" : "false";
-      }, { threshold: 0.05 });
-      const syncSummary = () => {
-        const panel = element.querySelector("#event-order-summary");
-        if (panel) summaryObserver?.observe(panel);
-      };
-      syncSummary();
-      // The summary is mounted only after authoritative availability is loaded.
-      const watch = new MutationObserver(syncSummary);
-      watch.observe(element, { childList: true, subtree: true });
-      const syncMotion = () => { element.dataset.eventMotion = media.matches ? "reduced" : "full"; };
-      syncMotion();
-      media.addEventListener("change", syncMotion);
-      return () => { disposed = true; window.clearTimeout(safety); observer?.disconnect(); mutation?.disconnect(); summaryObserver?.disconnect(); watch.disconnect(); media.removeEventListener("change", syncMotion); };
-    }
-    return () => { disposed = true; window.clearTimeout(safety); mutation?.disconnect(); };
-  }, [root, slug]);
+    const request = () => { if (!disposed && !frame) frame=window.requestAnimationFrame(update); };
+    const begin = () => {
+      if (disposed || started || document.querySelector("[data-zalina-loading-overlay]")) return;
+      started=true;el.dataset.eventHeroReady="true";
+    };
+    const enter = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(entries=>{
+      for(const entry of entries) if(entry.isIntersecting) { (entry.target as HTMLElement).dataset.eventSeen="true";enter?.unobserve(entry.target); }
+    },{threshold:0.08}) : undefined;
+    const summaryObserver = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(entries=>{
+      el.dataset.eventSummaryVisible=String(entries.some(entry=>entry.target===summary&&entry.isIntersecting));
+    },{threshold:0.05}) : undefined;
+    const observed = new WeakSet<Element>();
+    const sync = () => {
+      begin();
+      el.querySelectorAll("[data-event-reveal]").forEach(node=>{if(!observed.has(node)){observed.add(node);enter?.observe(node);}});
+      const panel=el.querySelector("#event-order-summary");
+      if(panel!==summary){if(summary)summaryObserver?.unobserve(summary);summary=panel;el.dataset.eventSummaryVisible="false";if(panel)summaryObserver?.observe(panel);}
+      request();
+    };
+    const watch=typeof MutationObserver!=="undefined"?new MutationObserver(sync):undefined;
+    watch?.observe(document.body,{childList:true,subtree:true});
+    const preference=()=>{el.dataset.eventMotion=mq.matches?"reduced":"full";request();};
+    window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);mq.addEventListener("change",preference);
+    preference();sync();
+    const safety=window.setTimeout(()=>{if(!disposed&&!started){started=true;el.dataset.eventHeroReady="true";}},6500);
+    return()=>{disposed=true;window.clearTimeout(safety);if(frame)window.cancelAnimationFrame(frame);watch?.disconnect();enter?.disconnect();summaryObserver?.disconnect();window.removeEventListener("scroll",request);window.removeEventListener("resize",request);mq.removeEventListener("change",preference);};
+  },[root,slug]);
 }

@@ -1,14 +1,14 @@
 name: Events isolated browser QA
 on:
   push:
-    branches: [codex/issue-30, codex/issue-33, codex/issue-35, codex/issue-37, codex/issue-40, codex/issue-42]
+    branches: [codex/issue-30, codex/issue-33, codex/issue-35, codex/issue-37, codex/issue-40, codex/issue-42, codex/issue-46]
   pull_request:
     branches: [main]
 permissions:
   contents: read
 jobs:
   event-browser:
-    if: github.ref == 'refs/heads/codex/issue-30' || github.ref == 'refs/heads/codex/issue-33' || github.ref == 'refs/heads/codex/issue-35' || github.ref == 'refs/heads/codex/issue-37' || github.ref == 'refs/heads/codex/issue-40' || github.ref == 'refs/heads/codex/issue-42' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/issue-30' || github.head_ref == 'codex/issue-33' || github.head_ref == 'codex/issue-35' || github.head_ref == 'codex/issue-37' || github.head_ref == 'codex/issue-40' || github.head_ref == 'codex/issue-42'))
+    if: github.ref == 'refs/heads/codex/issue-30' || github.ref == 'refs/heads/codex/issue-33' || github.ref == 'refs/heads/codex/issue-35' || github.ref == 'refs/heads/codex/issue-37' || github.ref == 'refs/heads/codex/issue-40' || github.ref == 'refs/heads/codex/issue-42' || github.ref == 'refs/heads/codex/issue-46' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/issue-30' || github.head_ref == 'codex/issue-33' || github.head_ref == 'codex/issue-35' || github.head_ref == 'codex/issue-37' || github.head_ref == 'codex/issue-40' || github.head_ref == 'codex/issue-42' || github.head_ref == 'codex/issue-46'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:

@@ -10,6 +10,7 @@ import { eventEstimate, eventMediaUrl } from "@/lib/api/event-media";
 import { ApiError } from "@/lib/api/types";
 import { sanitizeBookingReference } from "@/components/booking-status/bookingReference";
 import { useEventLandingMotion } from "./useEventLandingMotion";
+import { EventSchedule, getEventSchedule } from "./EventSchedule";
 
 export function EventLanding({ event, locale, preview }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean }) {
   const pageRef = useRef<HTMLElement>(null);
@@ -119,40 +120,46 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
   const canShowBooking = full && !preview && !disabled && event.public_sales_enabled && eventCanPurchase(event);
   const localizedDay = full && event.event_starts_at ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(event.event_starts_at)) : null;
   const time = (value: string | null) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
+  const title = ar ? event.name_ar : event.name_en;
+  const schedule = full ? getEventSchedule(event, ar) : [];
   const changeQuantity = (id: number, value: number) => setQuantities(previous => ({ ...previous, [id]: value }));
   return (
-    <main ref={pageRef} className="event-landing event-landing--immersive">
+    <main ref={pageRef} className="event-landing event-landing--immersive event-landing--invitation">
       <header className={`event-landing-hero${cover ? " event-landing-hero--media" : ""}${full ? "" : " event-landing-hero--status"}`}>
-        {cover && <img className="event-landing-hero__image" src={cover} alt="" referrerPolicy="no-referrer" fetchPriority="high" />}
+        {cover && <div className="event-poster-art"><img className="event-landing-hero__image" src={cover} alt="" referrerPolicy="no-referrer" fetchPriority="high" /></div>}
         <div className="event-landing-hero__shade" aria-hidden="true" />
         <div className="event-hero-atmosphere" aria-hidden="true"><i/><i/><i/><i/><span/></div>
+        <div className="event-poster-outline" aria-hidden="true"><i/><i/><i/><i/></div>
         <div className="event-landing-container event-landing-hero__inner">
           {!preview && <Link href="/" className="event-landing-back"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden="true"/>{ar ? "العودة إلى زالينا" : "Back to Zalina"}</Link>}
           {preview && <p className="event-preview-notice">{ar ? "معاينة فقط — الحجز غير متاح" : "Preview only — booking is disabled"}</p>}
           <div className="event-landing-hero__copy">
-            <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "فعاليات زالينا" : "Zalina experiences"}</div>
-            <p role="status" className="event-landing-status">{labels[event.availability_state]}</p>
-            <h1>{ar ? event.name_ar : event.name_en}</h1>
+            <div className="event-poster-kicker"><span aria-hidden="true"/><Sparkles size={16} aria-hidden="true"/>{ar ? "فعاليات زالينا" : "ZALINA · EVENTS"}<span aria-hidden="true"/></div>
+            <p role="status" className="event-landing-status"><span className="event-poster-status-dot" aria-hidden="true"/>{labels[event.availability_state]}</p>
+            <div className="event-poster-title-mask"><h1 aria-label={title}>{title.split(/(\b20\d{2}\b)/g).map((part,index)=> /^20\d{2}$/.test(part) ? <em key={index}>{part}</em> : part)}</h1></div>
+            <div className="event-poster-rule" aria-hidden="true"><span/><i/><span/></div>
             {full && <>
               <div className="event-landing-hero__details">
-                {localizedDay && <span><CalendarDays size={19} aria-hidden="true"/>{localizedDay}</span>}
-                {event.event_starts_at && <span><Clock3 size={19} aria-hidden="true"/>{time(event.event_starts_at)}{event.event_ends_at && ` – ${time(event.event_ends_at)}`}</span>}
-                <span><MapPin size={19} aria-hidden="true"/>{ar ? "زالينا، الأقصر، مصر" : "Zalina, Luxor, Egypt"}</span>
+                {localizedDay && <span><CalendarDays size={21} aria-hidden="true"/><span><small>{ar ? "التاريخ" : "THE DATE"}</small>{localizedDay}</span></span>}
+                {event.event_starts_at && <span><Clock3 size={21} aria-hidden="true"/><span><small>{ar ? "الوقت" : "THE TIME"}</small>{time(event.event_starts_at)}{event.event_ends_at && ` – ${time(event.event_ends_at)}`}</span></span>}
+                <span><MapPin size={21} aria-hidden="true"/><span><small>{ar ? "المكان" : "THE VENUE"}</small>{ar ? "زالينا، الأقصر، مصر" : "Zalina, Luxor, Egypt"}</span></span>
               </div>
-              {canShowBooking && <a href="#event-packages" className="event-landing-primary event-hero-cta">{ar ? "اختر باقتك" : "Explore packages"}<ArrowDown size={18} aria-hidden="true"/></a>}
-              {!preview && <a href="#event-overview-title" className="event-hero-story">{ar ? "اكتشف التجربة" : "Discover the experience"}<ArrowDown size={15} aria-hidden="true"/></a>}
+              <div className="event-poster-actions">{canShowBooking && <a href="#event-packages" className="event-landing-primary event-hero-cta">{ar ? "اختر باقتك" : "Explore packages"}<ArrowDown size={18} aria-hidden="true"/></a>}
+              {!preview && <a href="#event-overview-title" className="event-hero-story">{ar ? "اكتشف التجربة" : "Discover the experience"}<ArrowDown size={15} aria-hidden="true"/></a>}</div>
             </>}
           </div>
         </div>
         <div className="event-hero-edge" aria-hidden="true"/>
+        {full && !preview && <div className="event-scroll-cue" aria-hidden="true"><span/>{ar ? "اكتشف المزيد" : "SCROLL TO EXPLORE"}</div>}
       </header>
       {uncertain && <div className="event-landing-container event-landing-alert" role="alert">{ar ? "قد يكون الحجز قد أُنشئ. تواصل معنا قبل إعادة المحاولة." : "A booking may have been created. Contact us before trying again."}</div>}
       {full && <div className="event-landing-container event-landing-body">
-        {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}><a href="#event-overview-title"><span>01</span>{ar ? "التجربة" : "Experience"}</a>{gallery.length > 0 && <a href="#event-gallery-title"><span>02</span>{ar ? "الصور" : "Gallery"}</a>}<a href="#event-packages"><span>{gallery.length > 0 ? "03" : "02"}</span>{ar ? "الباقات" : "Packages"}<ArrowDown size={14} aria-hidden="true"/></a></nav>}
+        {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(schedule.length?[{id:"event-schedule-title",label:ar?"المواعيد":"Schedule"}]:[]),...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}<i className="event-journey-progress" aria-hidden="true"/></nav>}
         <section data-event-reveal className="event-overview" aria-labelledby="event-overview-title">
           <div className="event-overview__copy">
             <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "التجربة" : "The experience"}</div>
             <h2 id="event-overview-title">{ar ? "عن الفعالية" : "About the event"}</h2>
+            <div className="event-editorial-rule" aria-hidden="true"/>
             {description && <p>{description}</p>}
           </div>
           <div className="event-info-panel"><div className="event-panel-kicker"><Sparkles size={14} aria-hidden="true"/>{ar ? "تفاصيل الأمسية" : "Event details"}</div>
@@ -161,15 +168,16 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
             <div className="event-info-row"><MapPin aria-hidden="true"/><div><strong>{ar ? "المكان" : "Location"}</strong><p>{ar ? "قرية زالينا العربية، الأقصر، مصر" : "Zalina Arabian Village, Luxor, Egypt"}</p></div></div>
           </div>
         </section>
+        {schedule.length > 0 && <EventSchedule entries={schedule} ar={ar}/>}
         {gallery.length > 0 && <section data-event-reveal className="event-gallery-section" aria-labelledby="event-gallery-title">
           <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "لحظات من زالينا" : "A glimpse of Zalina"}</div>
           <h2 id="event-gallery-title">{ar ? "معرض الفعالية" : "Event gallery"}</h2>
-          <div className="event-gallery-grid">{gallery.map((src, index) => <figure key={index} className="event-gallery-frame"><img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/><span aria-hidden="true" className="event-gallery-index"><Images size={13}/>{String(index+1).padStart(2,"0")}</span></figure>)}</div>
+          <div className={`event-gallery-grid event-gallery-grid--${gallery.length===1?"single":gallery.length===2?"pair":"editorial"}`}>{gallery.map((src, index) => <figure data-event-reveal key={index} className="event-gallery-frame"><img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/><span aria-hidden="true" className="event-gallery-index"><Images size={13}/>{String(index+1).padStart(2,"0")}</span></figure>)}</div>
         </section>}
         <form id="event-packages" onSubmit={submit} className="event-booking-form" aria-busy={busy}>
           <div data-event-reveal className="event-booking-intro">
             <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "احجز تجربتك" : "Your experience"}</div>
-            <h2>{ar ? "اختر باقاتك" : "Choose your packages"}</h2>
+            <h2>{ar ? "اختر باقاتك" : "Choose your packages"}</h2><div className="event-editorial-rule" aria-hidden="true"/>
             <p>{ar ? "اختر باقة واحدة أو أكثر وحدد الكميات المناسبة لمجموعتك." : "Choose one or more packages and select the quantities for your group."}</p>
           </div>
           <div className={`event-booking-grid${allowed ? " event-booking-grid--checkout" : ""}`}>
@@ -209,7 +217,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
               <h3>{ar ? "ملخص الحجز" : "Booking summary"}</h3>
               {selected.length > 0 ? <div className="event-order-lines">{selected.map(p => <div key={p.id}><span>{quantities[p.id]} × {ar ? p.name_ar : p.name_en}</span><strong>{eventEstimate([{website_price:p.website_price,quantity:quantities[p.id]}]) ?? "—"} {event.currency}</strong></div>)}</div> : <p className="event-empty-selection">{ar ? "لم تختر أي باقات بعد." : "No packages selected yet."}</p>}
               {hasSelection && !valid && <p role="alert" className="event-inline-error">{ar ? "يرجى تعديل الكميات حسب السعة المتاحة." : "Please adjust quantities to fit the available capacity."}</p>}
-              <p aria-live="polite" className="event-order-estimate">{ar ? "تقدير الضيوف" : "Estimated guests"}: {guests} · {ar ? "الإجمالي التقديري" : "Estimated total"}: {estimate ?? "—"} {event.currency}</p>
+              <p aria-live="polite" className="event-order-estimate">{ar ? "تقدير الضيوف" : "Estimated guests"}: {guests} · {ar ? "الإجمالي التقديري" : "Estimated total"}: <strong key={estimate} className="event-total-animated">{estimate ?? "—"} {event.currency}</strong></p>
               <p className="event-order-note">{ar ? "الأسعار تقديرية؛ المبلغ النهائي يؤكده الحجز." : "Prices are estimates; your booking confirms the final total."}</p>
               <div id="event-guest-details" className="event-guest-fields">
                 <h4>{ar ? "بيانات التواصل" : "Guest details"}</h4>
