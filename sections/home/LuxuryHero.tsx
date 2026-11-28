@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import { FeaturedEventReveal } from "@/components/events/FeaturedEventReveal";
 import Image from "next/image";
 import { useCmsImage, useCmsAlt } from "@/components/static-cms/CmsImagesProvider";
 
@@ -320,7 +321,7 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
               </Link>
             </motion.div>
           </div>
-          {featuredEvent && <div className="lux-hero-event-slot">{featuredEvent}</div>}
+          {featuredEvent && <FeaturedEventReveal>{featuredEvent}</FeaturedEventReveal>}
         </div>
       </motion.div>
 

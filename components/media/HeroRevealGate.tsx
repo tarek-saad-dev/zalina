@@ -99,6 +99,7 @@ export function HeroRevealGate({
       </div>
       {!overlayGone ? (
         <div
+          data-zalina-loading-overlay
           className="fixed inset-0 z-[9999] flex items-center justify-center"
           style={{
             background: "#050505",
