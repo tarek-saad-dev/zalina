@@ -12,11 +12,8 @@
 
 import type { AccommodationType, PhysicalBubble } from "@/lib/api/booking-types";
 import type { ApiExperience, ApiZone } from "@/lib/api/types";
-import {
-  collectEntityMedia,
-  resolveMediaAlt,
-} from "./resolveMedia";
-import { dedupeMedia } from "./normalize";
+import { collectEntityMedia } from "./resolveMedia";
+import { dedupeMedia, isLikelyFilenameAlt } from "./normalize";
 import type { CmsMedia, CmsMediaOwner, MediaBearingEntity } from "./types";
 
 export const GALLERY_FILTER_IDS = [
@@ -265,32 +262,52 @@ export function filterGalleryItems(
   return items.filter((item) => item.category === filter);
 }
 
+// Legacy media fields are often filenames/slugs and are not guaranteed localized.
+const ARABIC_LETTER = /[\u0621-\u063A\u0641-\u064A\u066E-\u06D3\u06FA-\u06FC]/;
+
+function galleryText(
+  item: GalleryItem,
+  locale: "en" | "ar",
+  candidates: Array<string | null | undefined>
+): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const value = candidate.trim();
+    if (!value || isLikelyFilenameAlt(value)) continue;
+    if (/^[a-z0-9]+(?:[-_][a-z0-9]+)+$/i.test(value)) continue;
+    const fileStem = item.media.fileName?.replace(/\.[^.]+$/, "");
+    if (fileStem && value.toLowerCase() === fileStem.toLowerCase()) continue;
+    if (item.sourceSlug && value === item.sourceSlug) continue;
+    if (locale === "ar" ? !ARABIC_LETTER.test(value) : ARABIC_LETTER.test(value)) continue;
+    if (locale === "en" && !/[a-z]/i.test(value)) continue;
+    return value;
+  }
+  return undefined;
+}
+
 export function galleryItemAlt(
   item: GalleryItem,
   locale: "en" | "ar" = "en"
 ): string {
-  const name =
-    locale === "ar" && item.sourceNameAr
-      ? item.sourceNameAr
-      : item.sourceName;
-  return resolveMediaAlt(item.media, {
-    entityName: name,
-    contextualAlt: name,
-  });
+  return galleryText(item, locale, [
+    locale === "ar" ? item.media.altTextAr : item.media.altTextEn,
+    item.media.altText,
+  ]) || galleryItemTitle(item, locale);
 }
 
 export function galleryItemTitle(
   item: GalleryItem,
   locale: "en" | "ar" = "en"
 ): string {
-  const title = item.media.title?.trim();
-  if (title) return title;
-  const caption = item.caption?.trim() || item.media.caption?.trim();
-  if (caption) return caption;
-  if (locale === "ar" && item.sourceNameAr?.trim()) {
-    return item.sourceNameAr.trim();
-  }
-  return item.sourceName;
+  return galleryText(item, locale, [
+    locale === "ar" ? item.media.titleAr : item.media.titleEn,
+    locale === "ar" ? item.media.captionAr : item.media.captionEn,
+    item.media.title,
+    item.caption,
+    item.media.caption,
+    locale === "ar" ? item.sourceNameAr : item.sourceName,
+    item.sourceName,
+  ]) || (locale === "ar" ? "قرية زالينا العربية" : "Zalina Arabian Village");
 }
 
 /**
