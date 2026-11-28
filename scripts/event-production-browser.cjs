@@ -70,6 +70,19 @@ async function get(context,path,locale) {
             await feature.evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
             console.log('PASS LIVE BANNER COVER AND MOTION '+tag);
           }
+          if(ann.type==='card') {
+            const slot=page.locator('.lux-hero-event-slot');
+            await slot.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            await page.waitForFunction(()=>document.querySelector('.lux-hero-event-slot')?.getAttribute('data-event-card-reveal')==='revealed');
+            await feature.evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+            assert.equal(await feature.locator('.event-card-atmosphere__glow').evaluate(el=>getComputedStyle(el).animationPlayState),'running');
+            if(viewport.width===390 && ann.image_url) {
+              const image=await feature.locator('.event-feature__image').boundingBox(),copy=await feature.locator('.event-feature__copy').boundingBox();
+              assert.ok(image&&copy&&image.width<=112,'Compact artwork missing');
+              assert.ok(ar?copy.x+copy.width<=image.x+1:image.x+image.width<=copy.x+1,'Compact horizontal layout missing');
+            }
+            console.log('PASS LIVE CARD MOTION AND COMPACT LAYOUT '+tag);
+          }
           assert.equal(await page.locator('[data-event-announcement]').count(),1,'Duplicate announcement');
           assert.equal(await page.locator((ann.type==='card'?'.lux-hero-event-slot':'.lux-hero-event-banner')+' [data-event-announcement]').count(),1,'Incorrect announcement placement');
           assert.ok(await feature.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1;}),'Announcement outside screen width');
@@ -97,6 +110,15 @@ async function get(context,path,locale) {
           await page.waitForFunction(()=>document.querySelectorAll('div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
           if(event.cover_url) await page.locator('.event-landing-hero__image').evaluate(img=>img.decode());
           assert.equal(await page.locator('.event-hero-cta').getAttribute('href'),'#event-packages');
+          await page.waitForFunction(()=>document.querySelector('.event-landing')?.getAttribute('data-event-hero-ready')==='true');
+          assert.equal(await page.locator('.event-hero-atmosphere').count(),1);
+          assert.equal(await page.locator('.event-journey-nav').count(),1);
+          await page.locator('.event-landing-hero').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          await page.emulateMedia({reducedMotion:'reduce'});
+          assert.equal(await page.locator('.event-hero-atmosphere>span').evaluate(el=>getComputedStyle(el).animationName),'none');
+          await page.emulateMedia({reducedMotion:'no-preference'});
+          await page.locator('.event-landing-hero').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          console.log('PASS LIVE IMMERSIVE HERO '+tag);
           await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
           await page.screenshot({path:artifact+'/'+tag+'-landing-hero.png',animations:'disabled'});
           assert.equal(await page.locator('.event-order-panel').evaluate(el=>getComputedStyle(el).position),viewport.width===1440?'sticky':'static');
@@ -129,6 +151,18 @@ async function get(context,path,locale) {
           const expected=(ar?'تقدير الضيوف':'Estimated guests')+': '+guests+' · '+(ar?'الإجمالي التقديري':'Estimated total')+': '+money(total)+' '+event.currency;
           await page.getByText(expected,{exact:true}).waitFor({state:'visible',timeout:15000});
           assert.ok(await buy.isEnabled(),'Valid cart must be enabled');
+          if(viewport.width===390) {
+            const quick=page.locator('.event-mobile-reservation');
+            await page.locator('.event-booking-intro').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            await quick.waitFor({state:'visible',timeout:15000});
+            assert.equal(await quick.locator('strong').innerText(),money(total)+' '+event.currency);
+            await page.screenshot({path:artifact+'/'+tag+'-quick-reservation.png',animations:'disabled'});
+            await quick.getByRole('link',{name:ar?'راجع حجزك':'Review booking',exact:true}).click();
+            await page.waitForFunction(()=>document.querySelector('.event-landing')?.getAttribute('data-event-summary-visible')==='true');
+            await quick.waitFor({state:'hidden',timeout:15000});
+            await page.screenshot({path:artifact+'/'+tag+'-reservation-summary.png',animations:'disabled'});
+            console.log('PASS LIVE MOBILE QUICK RESERVATION '+tag);
+          }
           assert.equal(await page.locator('input[name=email]').getAttribute('autocomplete'),'email');
           assert.equal(await page.locator('input[name=phone]').getAttribute('autocomplete'),'tel');
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Horizontal page overflow');
@@ -139,6 +173,7 @@ async function get(context,path,locale) {
           assert.ok(await buy.isDisabled(),'Over-capacity cart must be disabled');
           for(const {input} of selected) await input.fill('0');
           assert.ok(await buy.isDisabled(),'Cleared cart must be disabled');
+          assert.equal(await page.locator('.event-mobile-reservation').count(),0,'Empty cart must not keep mobile bar');
           // Only public images from approved origins; inspect actual load state.
           const images=page.locator('main img');
           let loaded=0,failed=0;
