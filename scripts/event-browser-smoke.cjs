@@ -72,6 +72,9 @@ const artifacts = 'artifacts/event-browser';
           assert.equal(await page.locator('.event-checkout[data-event-checkout-state="confirmed"]').count(),1);
           assert.equal(await page.locator('.event-checkout-steps li').count(),3);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Checkout overflow');
+          await page.waitForFunction(()=>document.querySelectorAll('[data-zalina-loading-overlay],div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
+          await page.locator('.event-checkout').evaluate(async el=>{await document.fonts.ready;await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
           await page.screenshot({path:artifacts+'/'+tag+'-free.png',fullPage:true});
           // Positive booking -> mock provider -> generic /booking recovery.
           await goto('/events/fixture');
@@ -86,6 +89,9 @@ const artifacts = 'artifacts/event-browser';
           await visible(paymentButton);
           assert.equal(await page.locator('.event-checkout[data-event-checkout-state="pending"]').count(),1);
           assert.equal(await page.locator('.event-checkout-clock').count(),1);
+          await page.waitForFunction(()=>document.querySelectorAll('[data-zalina-loading-overlay],div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
+          await page.locator('.event-checkout').evaluate(async el=>{await document.fonts.ready;await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
           await page.screenshot({path:artifacts+'/'+tag+'-checkout-pending.png',fullPage:true,animations:'disabled'});
           await paymentButton.click();
           await page.waitForURL(base+'/'+locale+'/booking/FIXTURE-*',{timeout:90000});
@@ -100,6 +106,9 @@ const artifacts = 'artifacts/event-browser';
           assert.equal(await page.locator('link[rel=canonical]').count(),0);
           assert.equal(await page.locator('meta[property="og:url"]').count(),0);
           assert.ok(await page.locator('main [role=status]').count() > 0);
+          await page.waitForFunction(()=>document.querySelectorAll('[data-zalina-loading-overlay],div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
+          await page.locator('.event-checkout').evaluate(async el=>{await document.fonts.ready;await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
           await page.screenshot({path:artifacts+'/'+tag+'-paid.png',fullPage:true});
           // All three preview scopes; booking buttons must be absent.
           for (const scope of ['landing','card','banner']) {
