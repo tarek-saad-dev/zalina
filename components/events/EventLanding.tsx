@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, CalendarDays, Clock3, MapPin, Minus, Plus, Ticket, Users, ShieldCheck, Sparkles, Check, ArrowRight, Images } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarDays, Clock3, MapPin, Minus, Plus, Ticket, Users, ShieldCheck, Sparkles, Check, ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { createEventBooking, eventQuantitiesValid, getEventAvailability, type EventAvailability, type EventEdition, type EventStatusOnly } from "@/lib/api/events";
 import { eventCanPurchase } from "@/lib/api/event-view";
@@ -11,6 +11,8 @@ import { ApiError } from "@/lib/api/types";
 import { sanitizeBookingReference } from "@/components/booking-status/bookingReference";
 import { useEventLandingMotion } from "./useEventLandingMotion";
 import { EventSchedule, getEventSchedule } from "./EventSchedule";
+import { EventCountdown } from "./EventCountdown";
+import { EventGallery } from "./EventGallery";
 
 export function EventLanding({ event, locale, preview }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean }) {
   const pageRef = useRef<HTMLElement>(null);
@@ -156,6 +158,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
       {uncertain && <div className="event-landing-container event-landing-alert" role="alert">{ar ? "قد يكون الحجز قد أُنشئ. تواصل معنا قبل إعادة المحاولة." : "A booking may have been created. Contact us before trying again."}</div>}
       {full && <div className="event-landing-container event-landing-body">
         {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(schedule.length?[{id:"event-schedule-title",label:ar?"المواعيد":"Schedule"}]:[]),...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}</nav>}
+        {!preview && <EventCountdown startsAt={event.event_starts_at} ar={ar}/>}
         <section data-event-reveal className="event-overview" aria-labelledby="event-overview-title">
           <div className="event-overview__copy">
             <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "التجربة" : "The experience"}</div>
@@ -173,7 +176,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
         {gallery.length > 0 && <section data-event-reveal className="event-gallery-section" aria-labelledby="event-gallery-title">
           <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "لحظات من زالينا" : "A glimpse of Zalina"}</div>
           <h2 id="event-gallery-title">{ar ? "معرض الفعالية" : "Event gallery"}</h2>
-          <div className={`event-gallery-grid event-gallery-grid--${gallery.length===1?"single":gallery.length===2?"pair":"editorial"}`}>{gallery.map((src, index) => <figure data-event-reveal key={index} className="event-gallery-frame"><img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/><span aria-hidden="true" className="event-gallery-index"><Images size={13}/>{String(index+1).padStart(2,"0")}</span></figure>)}</div>
+          <EventGallery key={event.slug} images={gallery} ar={ar} preview={preview}/>
         </section>}
         <form id="event-packages" onSubmit={submit} className="event-booking-form" aria-busy={busy}>
           <div data-event-reveal className="event-booking-intro">
