@@ -142,6 +142,66 @@ async function get(context,path,locale) {
             await page.locator('.event-schedule-section').evaluate(async el=>{await Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));});
             await page.locator('.event-schedule-section').screenshot({path:artifact+'/'+tag+'-schedule.png',animations:'disabled'});
           }
+          const countdown=page.locator('.event-countdown');
+          const start=typeof event.event_starts_at==='string'?Date.parse(event.event_starts_at):NaN;
+          const remaining=Math.ceil((start-Date.now())/1000);
+          if(Number.isFinite(remaining)&&remaining>5){
+            await countdown.waitFor({state:'visible',timeout:15000});
+            assert.equal(await countdown.locator('time').getAttribute('datetime'),event.event_starts_at);
+            const digits=(await countdown.locator('.event-countdown-cell bdi').allTextContents()).map(Number);
+            assert.equal(digits.length,4);
+            assert.ok(digits.every(Number.isSafeInteger));
+            const shown=digits[0]*86400+digits[1]*3600+digits[2]*60+digits[3];
+            assert.ok(Math.abs(shown-Math.ceil((start-Date.now())/1000))<=3,'Countdown differs from real event start');
+            await countdown.scrollIntoViewIfNeeded();
+            await countdown.screenshot({path:artifact+'/'+tag+'-countdown.png',animations:'disabled'});
+            console.log('PASS LIVE COUNTDOWN FUTURE '+tag);
+          } else if(!Number.isFinite(remaining)||remaining<=0){
+            await countdown.waitFor({state:'hidden',timeout:15000});
+            console.log('PASS LIVE COUNTDOWN NOT APPLICABLE '+tag+' (missing or elapsed start)');
+          } else console.log('SKIP LIVE COUNTDOWN BOUNDARY '+tag);
+          const expectedGallery=(event.gallery||[]).flatMap(image=>{
+            try {const u=new URL(image.url,API);return u.origin===API&&/^\/media\/assets\/[a-zA-Z0-9-]+(?:\/thumbnail)?$/.test(u.pathname)&&!u.search&&!u.hash&&!u.username&&!u.password?[u.href]:[];}catch{return [];}
+          });
+          const photoButtons=page.locator('.event-gallery-open');
+          assert.equal(await photoButtons.count(),expectedGallery.length,'Public gallery differs from approved API images');
+          if(expectedGallery.length){
+            const opener=photoButtons.first();
+            await opener.click();
+            const gallery=page.getByRole('dialog',{name:ar?'معرض صور الفعالية':'Event photo gallery'});
+            await gallery.waitFor({state:'visible',timeout:15000});
+            const image=gallery.locator('.event-gallery-stage img');
+            await image.evaluate(el=>el.decode());
+            assert.equal(await image.getAttribute('src'),expectedGallery[0]);
+            assert.equal(await image.getAttribute('referrerpolicy'),'no-referrer');
+            assert.equal(await image.evaluate(el=>getComputedStyle(el).objectFit),'contain');
+            if(expectedGallery.length>1){
+              await gallery.getByRole('button',{name:ar?'الصورة التالية':'Next photo',exact:true}).click();
+              await image.evaluate(el=>el.decode());
+              assert.equal(await image.getAttribute('src'),expectedGallery[1]);
+              await page.keyboard.press(ar?'ArrowRight':'ArrowLeft');
+              assert.equal(await image.getAttribute('src'),expectedGallery[0]);
+              if(viewport.width===390){
+                // Exercise the same touch handlers with synthetic touches, not a physical device.
+                await gallery.locator('.event-gallery-stage').evaluate((el,rtl)=>{
+                  const point=(x)=>new Touch({identifier:1,target:el,clientX:x,clientY:100});
+                  const from=point(rtl?70:230),to=point(rtl?230:70);
+                  el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[from],changedTouches:[from]}));
+                  el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[to]}));
+                },ar);
+                await page.waitForFunction(src=>document.querySelector('.event-gallery-stage img')?.getAttribute('src')===src,expectedGallery[1]);
+                console.log('PASS LIVE SYNTHETIC SWIPE '+tag);
+              }
+            }
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await image.evaluate(el=>getComputedStyle(el).animationName),'none');
+            await page.screenshot({path:artifact+'/'+tag+'-gallery-viewer.png',animations:'disabled'});
+            await page.keyboard.press('Escape');
+            await gallery.waitFor({state:'hidden'});
+            await page.waitForFunction(()=>document.activeElement===document.querySelector('.event-gallery-open'));
+            await page.emulateMedia({reducedMotion:'no-preference'});
+            console.log('PASS LIVE GALLERY '+tag+' images='+expectedGallery.length);
+          } else console.log('SKIP LIVE GALLERY '+tag+' (no approved images)');
           await page.locator('.event-journey-nav a[href="#event-packages"]').click();
           await page.waitForFunction(()=>document.querySelector('.event-journey-nav a[href="#event-packages"]')?.getAttribute('aria-current')==='location');
           assert.ok(await page.locator('.event-booking-intro').evaluate(el=>{const r=el.getBoundingClientRect(),nav=document.querySelector('.event-journey-nav').getBoundingClientRect();return r.top>=nav.bottom-4&&r.top<innerHeight;}),'Package section obscured by sticky navigation');
