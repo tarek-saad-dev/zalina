@@ -46,9 +46,11 @@ async function get(context,path,locale) {
           assert.equal(ann.landing_path,'/events/'+ann.edition_slug);
           const event=await get(context,'/events/editions/'+ann.edition_slug,locale);
           const availability=await get(context,'/events/editions/'+ann.edition_slug+'/availability',locale);
-          assert.equal(event.availability_state,'booking_open');
-          assert.equal(event.purchase_enabled,true);
-          assert.equal(availability.sales_enabled,true);
+          assert.ok(['booking_open','sales_not_open','sold_out','sales_closed'].includes(event.availability_state),'Announcement must identify a public full edition');
+          const heroBooking=event.availability_state==='booking_open'&&event.purchase_enabled===true&&event.public_sales_enabled===true;
+          const announcementBooking=heroBooking&&event.packages.some(p=>p.is_active&&p.is_purchasable);
+          const bookingAllowed=heroBooking&&availability.sales_enabled===true&&availability.availability_state==='booking_open';
+          console.log('LIVE EDITION '+tag+' state='+event.availability_state+' booking_allowed='+bookingAllowed);
           const response=await page.goto(SITE+'/'+locale,{waitUntil:'domcontentloaded',timeout:60000});
           assert.equal(response.status(),200);
           const link=page.getByRole('link',{name:ar?'اكتشف الفعالية':'Explore event',exact:true});
@@ -93,10 +95,12 @@ async function get(context,path,locale) {
           else assert.ok(box.y+box.height<=copy.y+1,'Banner overlap');
           if(ann.image_url) await feature.locator('img').evaluate(img=>img.decode());
           const primary=feature.getByRole('link',{name:ar?'احجز الآن':'Book now',exact:true});
-          await primary.waitFor({state:'visible',timeout:15000});
-          assert.equal(new URL(await primary.getAttribute('href'),SITE).hash,'#event-packages');
-          await primary.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
-          assert.ok(await primary.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);}), 'Announcement CTA obscured');
+          assert.equal(await primary.count(),announcementBooking?1:0,'Announcement CTA must follow authoritative sales gate');
+          const action=announcementBooking?primary:feature.locator('.event-feature__secondary');
+          await action.waitFor({state:'visible',timeout:15000});
+          if(announcementBooking) assert.equal(new URL(await primary.getAttribute('href'),SITE).hash,'#event-packages');
+          await action.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+          assert.ok(await action.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit);}), 'Announcement CTA obscured');
           await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
           await page.screenshot({path:artifact+'/'+tag+'-announcement.png',animations:'disabled'});
           if(viewport.width===390) await feature.screenshot({path:artifact+'/'+tag+'-announcement-detail.png',animations:'disabled'});
@@ -109,7 +113,8 @@ async function get(context,path,locale) {
           await page.locator('.event-landing-hero h1').waitFor({state:'visible',timeout:30000});
           await page.waitForFunction(()=>document.querySelectorAll('div.fixed.inset-0[class*="z-[9999]"]').length===0,null,{timeout:30000});
           if(event.cover_url) await page.locator('.event-landing-hero__image').evaluate(img=>img.decode());
-          assert.equal(await page.locator('.event-hero-cta').getAttribute('href'),'#event-packages');
+          assert.equal(await page.locator('.event-hero-cta').count(),heroBooking?1:0);
+          if(heroBooking) assert.equal(await page.locator('.event-hero-cta').getAttribute('href'),'#event-packages');
           await page.waitForFunction(()=>document.querySelector('.event-landing')?.getAttribute('data-event-hero-ready')==='true');
           assert.equal(await page.locator('.event-hero-atmosphere').count(),1);
           assert.equal(await page.locator('.event-journey-nav').count(),1);
@@ -204,7 +209,16 @@ async function get(context,path,locale) {
           } else console.log('SKIP LIVE GALLERY '+tag+' (no approved images)');
           await page.locator('.event-journey-nav a[href="#event-packages"]').click();
           await page.waitForFunction(()=>document.querySelector('.event-journey-nav a[href="#event-packages"]')?.getAttribute('aria-current')==='location');
-          assert.ok(await page.locator('.event-booking-intro').evaluate(el=>{const r=el.getBoundingClientRect(),nav=document.querySelector('.event-journey-nav').getBoundingClientRect();return r.top>=nav.bottom-4&&r.top<innerHeight;}),'Package section obscured by sticky navigation');
+          assert.equal(await page.locator('.event-journey-nav').evaluate(el=>getComputedStyle(el).position),'static');
+          const progress=page.locator('.event-journey-progress');
+          assert.equal(await progress.evaluate(el=>getComputedStyle(el).position),'fixed');
+          assert.equal(await progress.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+          assert.ok(await progress.evaluate((el,rtl)=>{const r=el.getBoundingClientRect(),f=el.firstElementChild.getBoundingClientRect();return r.height<=12&&f.width>0&&(rtl?Math.abs(r.right-f.right)<2:Math.abs(r.left-f.left)<2);},ar),'Incorrect scroll progress geometry');
+          assert.ok(await page.locator('.event-booking-intro').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.top<innerHeight;}),'Package section outside viewport');
+          await page.screenshot({path:artifact+'/'+tag+'-scroll-progress.png',animations:'disabled'});
+          console.log('PASS LIVE SCROLL PROGRESS '+tag);
+          let count=0,guests=0,total=0;
+          if(bookingAllowed){
           console.log('PASS LIVE V3 SECTION NAV '+tag);
           assert.equal(await page.locator('.event-order-panel').evaluate(el=>getComputedStyle(el).position),viewport.width===1440?'sticky':'static');
           console.log('PASS LIVE LANDING HERO AND SUMMARY '+tag);
@@ -212,7 +226,7 @@ async function get(context,path,locale) {
           const controls=page.getByRole('spinbutton');
           await controls.first().waitFor({state:'visible',timeout:30000});
           assert.ok(await buy.isDisabled(),'Empty cart must be disabled');
-          let remaining=availability.remaining_guest_capacity, guests=0,total=0,count=0;
+          let remaining=availability.remaining_guest_capacity;
           const selected=[];
           for(const p of event.packages) {
             const a=availability.packages.find(a=>a.id===p.id);
@@ -259,6 +273,10 @@ async function get(context,path,locale) {
           for(const {input} of selected) await input.fill('0');
           assert.ok(await buy.isDisabled(),'Cleared cart must be disabled');
           assert.equal(await page.locator('.event-mobile-reservation').count(),0,'Empty cart must not keep mobile bar');
+          }else{
+            assert.equal(await page.locator('.event-order-panel,.event-quantity-stepper,.event-mobile-reservation,.event-order-submit').count(),0,'Closed sales must not expose purchase controls');
+            console.log('PASS LIVE NON-PURCHASABLE UI '+tag+' state='+event.availability_state+'; cart interaction not applicable');
+          }
           // Only public images from approved origins; inspect actual load state.
           const images=page.locator('main img');
           let loaded=0,failed=0;
@@ -270,7 +288,7 @@ async function get(context,path,locale) {
           console.log('PUBLIC MEDIA '+tag+' loaded='+loaded+' failed='+failed);
           assert.equal(failed,0,'Public event image failed to decode');
           assert.equal(blockedWrites,0,'Unexpected mutation request was blocked');
-          console.log('PASS LIVE UI '+tag+' packages_selected='+count+' guests='+guests+' total='+money(total)+' '+event.currency+'; no booking submitted');
+          console.log('PASS LIVE UI '+tag+(bookingAllowed?' packages_selected='+count+' guests='+guests+' total='+money(total)+' '+event.currency:' (sales unavailable)')+'; no booking submitted');
         } catch(error) {
           await page.screenshot({path:artifact+'/'+tag+'-failure.png',fullPage:true}).catch(()=>{});
           console.error('FAIL LIVE UI '+tag+' '+(error.name==='AssertionError'?error.message:'browser timeout or unavailable public content'));
