@@ -335,8 +335,7 @@ export class BookingCheckoutRunner {
   ): Promise<ApiBooking | null> {
     if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return null;
     if (this.state.booking) return this.state.booking;
-    // An uncertain Observatory POST must never be repeated automatically.
-    if (wizard.productType === "observatory" && this.state.error?.kind === "network") return null;
+
 
     const prepared = prepareBookingPayload(wizard, accommodationTypes);
     if (!prepared) {
@@ -363,6 +362,19 @@ export class BookingCheckoutRunner {
       return null;
     }
 
+    // Persist before sending: a reload or interrupted response must not permit a second POST.
+    const observatory = prepared.product === "observatory";
+    const key = "zalina.observatory.create.pending";
+    if (observatory) {
+      try {
+        const storage = window.localStorage;
+        if (storage.getItem(key)) throw new Error("Unresolved create");
+        storage.setItem(key, "1");
+      } catch {
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.createNetwork, status: null, kind: "network" }, statusMessage: null };
+        return null;
+      }
+    }
     this.inFlight = true;
     const estimate = selectEstimatedTotal(
       wizard,
@@ -390,7 +402,11 @@ export class BookingCheckoutRunner {
             ? await (this.deps.createObservatory ?? createObservatoryBooking)(prepared.payload, locale)
             : await createBubbleStay(prepared.payload, locale);
 
+      if (observatory && (typeof booking?.booking_reference !== "string" || !booking.booking_reference.trim() || typeof booking.booking_code !== "string" || !booking.booking_code.trim())) {
+        throw new Error("Invalid Observatory booking response");
+      }
       persist(booking);
+      if (observatory) window.localStorage.removeItem(key);
       this.state = {
         phase: "created",
         booking,
@@ -403,7 +419,13 @@ export class BookingCheckoutRunner {
       return booking;
     } catch (err) {
       this.inFlight = false;
-      const mapped = mapCreateError(err, this.copy);
+      const definiteRejection = err instanceof ApiError && err.status != null && [409, 422, 429].includes(err.status);
+      if (observatory && definiteRejection) {
+        try { window.localStorage.removeItem(key); } catch { /* fail closed */ }
+      }
+      const mapped = observatory && !definiteRejection
+        ? { message: this.copy.createNetwork, status: null, kind: "network" as const }
+        : mapCreateError(err, this.copy);
       this.state = {
         ...this.state,
         phase: "error",

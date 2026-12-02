@@ -228,11 +228,23 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     jumpToStepId("bubbles");
   };
 
-  const handleCheckoutCta = () => {
+  const checkingObservatory = useRef(false);
+  const handleCheckoutCta = async () => {
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
       void retryPayment();
+      return;
+    }
+    if (!checkout.booking && state.productType === "observatory") {
+      if (checkingObservatory.current) return;
+      checkingObservatory.current = true;
+      try {
+        const fresh = await observatoryQuery.reload();
+        if (!fresh || !observatory || fresh.id !== observatory.id ||
+            fresh.price_per_guest !== observatory.price_per_guest || fresh.currency !== observatory.currency) return;
+        await reserveAndPay();
+      } finally { checkingObservatory.current = false; }
       return;
     }
     void reserveAndPay();

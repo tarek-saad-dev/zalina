@@ -409,3 +409,9 @@ describe("cleanup safeguards", () => {
     }
   });
 });
+
+it("shows a confirmed Observatory booking credential without ticket metadata", () => {
+  const b = booking({ product_type: "observatory", status: "confirmed", tickets_count: 0, tickets: [], credential: { type: "booking", booking_code: "ZLN-ABCD-EFGH", qr_payload_url: "https://example.com/lookup", lookup_path: "/lookup" } });
+  expect(classifyBooking(b)).toBe("confirmed_ready");
+  expect(canShowBookingQr(b)).toBe(true);
+});

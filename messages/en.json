@@ -969,7 +969,7 @@
       "validation": "Please check your booking details.",
       "rateLimit": "Too many requests. Please wait a moment before trying again.",
       "createFailed": "Unable to create your reservation.",
-      "createNetwork": "We could not confirm whether your reservation was created. Please wait a moment, then check carefully before trying again — do not submit repeatedly.",
+      "createNetwork": "We could not confirm whether your reservation was created. Please contact support to check before making another reservation.",
       "createRetry": "Unable to create your reservation. Please try again.",
       "incomplete": "Please complete all booking details before continuing.",
       "securing": "Securing your reservation…",

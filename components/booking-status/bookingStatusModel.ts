@@ -63,6 +63,9 @@ export function classifyBooking(booking: ApiBooking): BookingLifecycleBucket {
 }
 
 export function isTicketMetadataReady(booking: ApiBooking): boolean {
+  if (booking.product_type === "observatory") {
+    return Boolean(booking.credential?.type === "booking" && booking.credential.booking_code?.trim() && observatoryQrPayload(booking));
+  }
   if ((booking.tickets_count ?? 0) > 0) return true;
   if (booking.tickets && booking.tickets.length > 0) return true;
   return false;
@@ -72,7 +75,7 @@ export function isTicketMetadataReady(booking: ApiBooking): boolean {
 export function canShowBookingQr(booking: ApiBooking): boolean {
   const s = normalizeBookingStatus(booking.status);
   if (booking.product_type === "observatory" && (!booking.credential || booking.credential.type !== "booking" || !booking.credential.booking_code || !observatoryQrPayload(booking))) return false;
-  if (!booking.booking_code?.trim()) return false;
+  if (booking.product_type !== "observatory" && !booking.booking_code?.trim()) return false;
   if (WAITING.has(s) || FAILED.has(s) || CANCELLED.has(s) || EXPIRED.has(s)) {
     return false;
   }
