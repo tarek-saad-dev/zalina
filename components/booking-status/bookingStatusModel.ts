@@ -1,4 +1,5 @@
 import type { ApiBooking, BookingStatus, PaymentStatus } from "@/lib/api";
+import { getApiBaseUrl } from "@/lib/api/config";
 
 /** High-level lifecycle buckets for UI + polling decisions. */
 export type BookingLifecycleBucket =
@@ -14,6 +15,7 @@ export type BookingLifecycleBucket =
 const WAITING = new Set(["pending_payment", "paid"]);
 const ACTIVE_VISIT = new Set([
   "checked_in",
+  "pending_check_out",
   "checked_out",
   "completed",
   "no_show",
@@ -24,6 +26,7 @@ const EXPIRED = new Set(["expired"]);
 const CONFIRMED_FAMILY = new Set([
   "confirmed",
   "checked_in",
+  "pending_check_out",
   "checked_out",
   "completed",
   "no_show",
@@ -68,6 +71,7 @@ export function isTicketMetadataReady(booking: ApiBooking): boolean {
 /** QR only after confirmed/ticket-capable lifecycle with ticket metadata or confirmed family + code. */
 export function canShowBookingQr(booking: ApiBooking): boolean {
   const s = normalizeBookingStatus(booking.status);
+  if (booking.product_type === "observatory" && (!booking.credential || booking.credential.type !== "booking" || !booking.credential.booking_code || !observatoryQrPayload(booking))) return false;
   if (!booking.booking_code?.trim()) return false;
   if (WAITING.has(s) || FAILED.has(s) || CANCELLED.has(s) || EXPIRED.has(s)) {
     return false;
@@ -139,6 +143,7 @@ export function isKnownBookingStatus(status: string): status is BookingStatus {
     "paid",
     "confirmed",
     "checked_in",
+    "pending_check_out",
     "checked_out",
     "completed",
     "failed",
@@ -146,4 +151,20 @@ export function isKnownBookingStatus(status: string): status is BookingStatus {
     "expired",
     "no_show",
   ].includes(normalizeBookingStatus(status));
+}
+
+/** Use only the backend-provided booking credential for Observatory. */
+export function observatoryQrPayload(booking: ApiBooking): string | null {
+  const credential = booking.credential;
+  if (!credential) return null;
+  try {
+    const value = credential.qr_payload_url || credential.lookup_path;
+    if (!value) return null;
+    const url = /^https?:\/\//i.test(value)
+      ? new URL(value)
+      : new URL(value, `${getApiBaseUrl()}/api/v1/`);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
 }

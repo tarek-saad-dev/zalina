@@ -59,7 +59,7 @@ export function BookingDetails({ booking, locale }: BookingDetailsProps) {
           marginBottom: "12px",
         }}
       >
-        {productTypeLabel(booking.product_type, locale)}
+        {booking.product_type === "observatory" && booking.observatory_product ? localizedName(booking.observatory_product, locale) : productTypeLabel(booking.product_type, locale)}
       </p>
       <Row
         label={t(locale, "bookingReference")}

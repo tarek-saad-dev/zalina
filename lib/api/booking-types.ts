@@ -1,7 +1,7 @@
 import type { MediaAsset } from "@/lib/media";
 
 /** Booking Domain V2 product types (contract constants). */
-export type BookingProductType = "day_use" | "bubble_stay" | "wedding";
+export type BookingProductType = "day_use" | "bubble_stay" | "wedding" | "observatory";
 
 /** Guest-facing / admin booking lifecycle statuses from the V2 brief. */
 export type BookingStatus =
@@ -9,6 +9,7 @@ export type BookingStatus =
   | "paid"
   | "confirmed"
   | "checked_in"
+  | "pending_check_out"
   | "checked_out"
   | "completed"
   | "failed"
@@ -21,7 +22,7 @@ export type PaymentGateway = "paymob" | "mock";
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | (string & {});
 
-export type TicketType = "day_use" | "bubble" | "wedding" | (string & {});
+export type TicketType = "day_use" | "bubble" | "wedding" | "observatory" | (string & {});
 
 /* ─── Wedding catalog & availability ─────────────────────── */
 
@@ -277,6 +278,8 @@ export interface ApiBooking {
   guest_name?: string;
   guest_email?: string;
   guest_phone?: string;
+  observatory_product?: { id: number; slug: string; name_en: string; name_ar: string } | null;
+  credential?: { type: "booking"; booking_code: string; lookup_path: string; qr_payload_url: string } | null;
   /** Present on wedding bookings when the API returns them. */
   wedding_date?: string | null;
   wedding_package_id?: number | null;

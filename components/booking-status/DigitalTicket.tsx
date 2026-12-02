@@ -7,6 +7,7 @@ import {
   parseMoney,
 } from "@/components/book-now/bookingMedia";
 import { BookingQr } from "./BookingQr";
+import { observatoryQrPayload } from "./bookingStatusModel";
 import { formatBookingDateRange } from "./formatBookingDates";
 import { productTypeLabel, t } from "./bookingStatusCopy";
 
@@ -84,7 +85,7 @@ export function DigitalTicket({ booking, ticket, locale }: DigitalTicketProps) {
             marginBottom: "6px",
           }}
         >
-          {productTypeLabel(booking.product_type, locale)}
+          {booking.product_type === "observatory" && booking.observatory_product ? localizedName(booking.observatory_product, locale) : productTypeLabel(booking.product_type, locale)}
         </h3>
         <p style={{ fontSize: "14px", color: MUTED, marginBottom: "22px" }}>
           {formatBookingDateRange(validFrom, validTo, locale)}
@@ -97,7 +98,7 @@ export function DigitalTicket({ booking, ticket, locale }: DigitalTicketProps) {
         >
           <div className="flex flex-col items-center md:items-start gap-3">
             <BookingQr
-              bookingCode={booking.booking_code}
+              bookingCode={booking.product_type === "observatory" ? observatoryQrPayload(booking) ?? "" : booking.booking_code}
               label={t(locale, "qrLabel")}
               size={220}
             />
