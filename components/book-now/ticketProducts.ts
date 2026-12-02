@@ -30,14 +30,13 @@ export function productsForTicketChoice(
   products: DayUseProduct[],
   choice: TicketChoice | null | undefined
 ): DayUseProduct[] {
-  if (choice === "cabin_stay") return [];
-  const category =
-    choice === "observatory_experience" ? "observatory_experience" : "day_use";
+  // Legacy Observatory rows are historical data, never a source for new bookings.
+  if (choice === "cabin_stay" || choice === "observatory_experience") return [];
+  const category = "day_use";
   return products.filter(
     (product) =>
       product.is_active &&
-      categoryForDayUseProduct(product) === category &&
-      (category !== "observatory_experience" || isValidObservatoryProduct(product))
+      categoryForDayUseProduct(product) === category
   );
 }
 

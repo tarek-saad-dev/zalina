@@ -81,7 +81,7 @@ export function selectEstimatedTotal(
 export function getDayUseBookingInput(
   state: BookingState
 ): CreateDayUseBookingPayload | null {
-  if (state.productType !== "day_use") return null;
+  if (state.productType !== "day_use" || state.ticketChoice === "observatory_experience") return null;
   if (state.dayUse.productId == null) return null;
   if (!state.dayUse.visitDate) return null;
   if (state.dayUse.guests < 1) return null;
