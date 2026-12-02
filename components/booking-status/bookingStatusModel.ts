@@ -1,4 +1,5 @@
 import type { ApiBooking, BookingStatus, PaymentStatus } from "@/lib/api";
+import { getApiBaseUrl } from "@/lib/api/config";
 
 /** High-level lifecycle buckets for UI + polling decisions. */
 export type BookingLifecycleBucket =
@@ -74,6 +75,7 @@ export function isTicketMetadataReady(booking: ApiBooking): boolean {
 export function canShowBookingQr(booking: ApiBooking): boolean {
   const s = normalizeBookingStatus(booking.status);
   if (booking.product_type === "observatory" && (!booking.credential || booking.credential.type !== "booking" || !booking.credential.booking_code || !observatoryQrPayload(booking))) return false;
+  if (booking.product_type === "observatory" && !CONFIRMED_FAMILY.has(s)) return false;
   if (booking.product_type !== "observatory" && !booking.booking_code?.trim()) return false;
   if (WAITING.has(s) || FAILED.has(s) || CANCELLED.has(s) || EXPIRED.has(s)) {
     return false;
@@ -158,8 +160,33 @@ export function isKnownBookingStatus(status: string): status is BookingStatus {
 /** Use only the backend-provided booking credential for Observatory. */
 export function observatoryQrPayload(booking: ApiBooking): string | null {
   const credential = booking.credential;
-  if (!credential) return null;
-  // The supplied handoff does not establish a trusted credential origin and path.
-  // Refuse to encode a destination until the backend contract is confirmed.
-  return null;
+  if (
+    credential?.type !== "booking" ||
+    typeof credential.booking_code !== "string" ||
+    !/^[A-Za-z0-9-]+$/.test(credential.booking_code) ||
+    credential.booking_code !== booking.booking_code
+  ) return null;
+
+  // Original handoff API_REFERENCE.md lines 103–108 and
+  // OBSERVATORY_FRONTEND_HANDOVER.md section G specify this ticket route.
+  const expectedPath = `/api/v1/tickets/${credential.booking_code}`;
+  try {
+    const api = new URL(getApiBaseUrl());
+    if (api.protocol !== "https:" || api.username || api.password) return null;
+    if (credential.lookup_path && credential.lookup_path !== expectedPath) return null;
+    const supplied = credential.qr_payload_url;
+    if (!supplied) {
+      return credential.lookup_path === expectedPath
+        ? new URL(expectedPath, api.origin).href : null;
+    }
+    // Absolute HTTPS only; reject protocol-relative or arbitrary origins.
+    if (typeof supplied !== "string" || !supplied.startsWith("https://")) return null;
+    const target = new URL(supplied);
+    if (target.origin !== api.origin || target.username || target.password ||
+        target.pathname !== expectedPath || target.search || target.hash ||
+        supplied !== `${api.origin}${expectedPath}`) return null;
+    return target.href;
+  } catch {
+    return null;
+  }
 }

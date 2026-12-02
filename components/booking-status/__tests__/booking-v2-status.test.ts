@@ -410,7 +410,7 @@ describe("cleanup safeguards", () => {
   });
 });
 
-it("withholds an Observatory credential until its destination contract is confirmed", () => {
+it("withholds an Observatory credential with an invalid destination", () => {
   const b = booking({ product_type: "observatory", status: "confirmed", tickets_count: 0, tickets: [], credential: { type: "booking", booking_code: "ZLN-ABCD-EFGH", qr_payload_url: "https://example.com/lookup", lookup_path: "/lookup" } });
   expect(canShowBookingQr(b)).toBe(false);
 });
