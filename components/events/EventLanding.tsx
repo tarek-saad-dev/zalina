@@ -127,6 +127,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
   const changeQuantity = (id: number, value: number) => setQuantities(previous => ({ ...previous, [id]: value }));
   return (
     <main ref={pageRef} className="event-landing event-landing--immersive event-landing--invitation">
+      {full && !preview && <div className="event-journey-progress" aria-hidden="true"><i/></div>}
       <header className={`event-landing-hero${cover ? " event-landing-hero--media" : ""}${full ? "" : " event-landing-hero--status"}`}>
         {cover && <div className="event-poster-art"><img className="event-landing-hero__image" src={cover} alt="" referrerPolicy="no-referrer" fetchPriority="high" /></div>}
         <div className="event-landing-hero__shade" aria-hidden="true" />
@@ -156,7 +157,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
       </header>
       {uncertain && <div className="event-landing-container event-landing-alert" role="alert">{ar ? "قد يكون الحجز قد أُنشئ. تواصل معنا قبل إعادة المحاولة." : "A booking may have been created. Contact us before trying again."}</div>}
       {full && <div className="event-landing-container event-landing-body">
-        {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(schedule.length?[{id:"event-schedule-title",label:ar?"المواعيد":"Schedule"}]:[]),...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}<i className="event-journey-progress" aria-hidden="true"/></nav>}
+        {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(schedule.length?[{id:"event-schedule-title",label:ar?"المواعيد":"Schedule"}]:[]),...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}</nav>}
         {!preview && <EventCountdown startsAt={event.event_starts_at} ar={ar}/>}
         <section data-event-reveal className="event-overview" aria-labelledby="event-overview-title">
           <div className="event-overview__copy">
