@@ -410,8 +410,12 @@ describe("cleanup safeguards", () => {
   });
 });
 
-it("shows a confirmed Observatory booking credential without ticket metadata", () => {
+it("withholds an Observatory credential until its destination contract is confirmed", () => {
   const b = booking({ product_type: "observatory", status: "confirmed", tickets_count: 0, tickets: [], credential: { type: "booking", booking_code: "ZLN-ABCD-EFGH", qr_payload_url: "https://example.com/lookup", lookup_path: "/lookup" } });
-  expect(classifyBooking(b)).toBe("confirmed_ready");
-  expect(canShowBookingQr(b)).toBe(true);
+  expect(canShowBookingQr(b)).toBe(false);
+});
+
+it("rejects an Observatory QR pointing to an unrelated origin", () => {
+  const b = booking({ product_type: "observatory", status: "confirmed", credential: { type: "booking", booking_code: "code", lookup_path: "/tickets/code", qr_payload_url: "https://attacker.example/tickets/code" } });
+  expect(canShowBookingQr(b)).toBe(false);
 });

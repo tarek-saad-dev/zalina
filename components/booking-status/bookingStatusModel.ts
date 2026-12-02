@@ -1,5 +1,4 @@
 import type { ApiBooking, BookingStatus, PaymentStatus } from "@/lib/api";
-import { getApiBaseUrl } from "@/lib/api/config";
 
 /** High-level lifecycle buckets for UI + polling decisions. */
 export type BookingLifecycleBucket =
@@ -160,14 +159,7 @@ export function isKnownBookingStatus(status: string): status is BookingStatus {
 export function observatoryQrPayload(booking: ApiBooking): string | null {
   const credential = booking.credential;
   if (!credential) return null;
-  try {
-    const value = credential.qr_payload_url || credential.lookup_path;
-    if (!value) return null;
-    const url = /^https?:\/\//i.test(value)
-      ? new URL(value)
-      : new URL(value, `${getApiBaseUrl()}/api/v1/`);
-    return url.protocol === "https:" ? url.href : null;
-  } catch {
-    return null;
-  }
+  // The supplied handoff does not establish a trusted credential origin and path.
+  // Refuse to encode a destination until the backend contract is confirmed.
+  return null;
 }

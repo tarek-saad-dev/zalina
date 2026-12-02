@@ -603,3 +603,29 @@ describe("cleanup safeguards", () => {
     expect(Object.keys(body)).toEqual(["gateway"]);
   });
 });
+
+describe("Observatory create safeguards", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("fails closed when cross-tab locks are unavailable", async () => {
+    vi.stubGlobal("navigator", {});
+    const create = vi.fn();
+    const runner = new BookingCheckoutRunner({ createObservatory: create });
+    await runner.create({ ...dayUseReady(), productType: "observatory" }, TYPES);
+    expect(create).not.toHaveBeenCalled();
+    expect(runner.state.phase).toBe("error");
+  });
+
+  it.each([409, 422, 429])("retains the marker after an undocumented %i rejection", async (status) => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    } });
+    vi.stubGlobal("navigator", { locks: { request: async (_name: string, _options: unknown, callback: (lock: object) => unknown) => callback({}) } });
+    const runner = new BookingCheckoutRunner({ createObservatory: async () => { throw new ApiError("rejected", status); } });
+    await runner.create({ ...dayUseReady(), productType: "observatory" }, TYPES);
+    expect(values.get("zalina.observatory.create.pending")).toBe("1");
+  });
+});

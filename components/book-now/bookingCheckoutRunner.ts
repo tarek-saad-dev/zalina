@@ -25,7 +25,7 @@ import {
   isSafePaymentUrl,
   navigateAfterPaymentInitiation,
 } from "./paymentUrl";
-import { savePendingPaymentBooking } from "./paymentHandoffStorage";
+import { loadPendingPaymentBooking, savePendingPaymentBooking } from "./paymentHandoffStorage";
 import { pickExpiryTimestamp } from "./useHoldCountdown";
 import { selectEstimatedTotal } from "./bookingSelectors";
 import {
@@ -40,6 +40,7 @@ export type CheckoutCopy = {
   rateLimit: string;
   createFailed: string;
   createNetwork: string;
+  observatoryCreateNetwork: string;
   createRetry: string;
   incomplete: string;
   securing: string;
@@ -70,6 +71,7 @@ export const DEFAULT_CHECKOUT_COPY: CheckoutCopy = {
   createFailed: "Unable to create your reservation.",
   createNetwork:
     "We could not confirm whether your reservation was created. Please wait a moment, then check carefully before trying again — do not submit repeatedly.",
+  observatoryCreateNetwork: "We could not confirm whether your reservation was created. Please contact support to check before making another reservation.",
   createRetry: "Unable to create your reservation. Please try again.",
   incomplete: "Please complete all booking details before continuing.",
   securing: "Securing your reservation…",
@@ -331,8 +333,22 @@ export class BookingCheckoutRunner {
     wizard: BookingState,
     accommodationTypes: AccommodationTypeMeta[],
     dayUsePricePerGuest?: number | null,
-    locale?: string
+    locale?: string,
+    lockHeld = false
   ): Promise<ApiBooking | null> {
+    if (wizard.productType === "observatory" && !lockHeld) {
+      if (typeof navigator === "undefined" || !navigator.locks?.request) {
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+        return null;
+      }
+      return navigator.locks.request("zalina.observatory.create", { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+          this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+          return null;
+        }
+        return this.create(wizard, accommodationTypes, dayUsePricePerGuest, locale, true);
+      });
+    }
     if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return null;
     if (this.state.booking) return this.state.booking;
 
@@ -371,7 +387,7 @@ export class BookingCheckoutRunner {
         if (storage.getItem(key)) throw new Error("Unresolved create");
         storage.setItem(key, "1");
       } catch {
-        this.state = { ...this.state, phase: "error", error: { message: this.copy.createNetwork, status: null, kind: "network" }, statusMessage: null };
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
         return null;
       }
     }
@@ -405,8 +421,18 @@ export class BookingCheckoutRunner {
       if (observatory && (typeof booking?.booking_reference !== "string" || !booking.booking_reference.trim() || typeof booking.booking_code !== "string" || !booking.booking_code.trim())) {
         throw new Error("Invalid Observatory booking response");
       }
+      if (observatory) {
+        // Retain the successful response even if durable storage fails.
+        this.state = { phase: "created", booking, error: null, estimateAtCreate: estimate, statusMessage: this.copy.reserved };
+      }
       persist(booking);
-      if (observatory) window.localStorage.removeItem(key);
+      if (observatory) {
+        const saved = loadPendingPaymentBooking();
+        if (saved?.booking_reference !== booking.booking_reference || saved.booking_code !== booking.booking_code) {
+          throw new Error("Observatory recovery details were not saved");
+        }
+        // Keep the shared marker: session storage is not shared with other tabs.
+      }
       this.state = {
         phase: "created",
         booking,
@@ -419,12 +445,8 @@ export class BookingCheckoutRunner {
       return booking;
     } catch (err) {
       this.inFlight = false;
-      const definiteRejection = err instanceof ApiError && err.status != null && [409, 422, 429].includes(err.status);
-      if (observatory && definiteRejection) {
-        try { window.localStorage.removeItem(key); } catch { /* fail closed */ }
-      }
-      const mapped = observatory && !definiteRejection
-        ? { message: this.copy.createNetwork, status: null, kind: "network" as const }
+      const mapped = observatory
+        ? { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" as const }
         : mapCreateError(err, this.copy);
       this.state = {
         ...this.state,

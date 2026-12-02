@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { dayUseProductToSettings } from "@/lib/api";
 import { useBookingState, type BookingCatalog } from "./useBookingState";
@@ -229,6 +229,22 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   };
 
   const checkingObservatory = useRef(false);
+  const latestState = useRef(state);
+  latestState.current = state;
+  const [quoteChange, setQuoteChange] = useState<{ oldPrice: string; oldCurrency: string; newPrice: string; newCurrency: string } | null>(null);
+  const [supportConfirmed, setSupportConfirmed] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState("");
+  const resolvePending = async () => {
+    if (!supportConfirmed || !navigator.locks?.request) return;
+    await navigator.locks.request("zalina.observatory.create", { ifAvailable: true }, (lock) => {
+      if (!lock) return;
+      try {
+        window.localStorage.removeItem("zalina.observatory.create.pending");
+        setRecoveryMessage(locale === "ar" ? "تم إلغاء الحظر. تحقق من تفاصيل الحجز قبل المتابعة." : "The block has been cleared. Check your booking details before continuing.");
+        setSupportConfirmed(false);
+      } catch { setRecoveryMessage(locale === "ar" ? "تعذر إلغاء الحظر." : "The block could not be cleared."); }
+    });
+  };
   const handleCheckoutCta = async () => {
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
@@ -239,10 +255,15 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     if (!checkout.booking && state.productType === "observatory") {
       if (checkingObservatory.current) return;
       checkingObservatory.current = true;
+      const intent = state;
       try {
         const fresh = await observatoryQuery.reload();
-        if (!fresh || !observatory || fresh.id !== observatory.id ||
-            fresh.price_per_guest !== observatory.price_per_guest || fresh.currency !== observatory.currency) return;
+        if (latestState.current !== intent || !fresh || !observatory || fresh.id !== observatory.id) return;
+        if (fresh.price_per_guest !== observatory.price_per_guest || fresh.currency !== observatory.currency) {
+          setQuoteChange({ oldPrice: observatory.price_per_guest, oldCurrency: observatory.currency, newPrice: fresh.price_per_guest, newCurrency: fresh.currency });
+          return;
+        }
+        if (quoteChange) return;
         await reserveAndPay();
       } finally { checkingObservatory.current = false; }
       return;
@@ -329,6 +350,20 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                   >
                     {t("holdBanner")}
                   </p>
+                )}
+                {state.productType === "observatory" && quoteChange && (
+                  <div role="alert">
+                    <p>{locale === "ar" ? "تغير سعر الفرد:" : "The price per guest changed:"} {quoteChange.oldPrice} {quoteChange.oldCurrency} → {quoteChange.newPrice} {quoteChange.newCurrency}</p>
+                    <button type="button" onClick={() => setQuoteChange(null)}>{locale === "ar" ? "أوافق على السعر الجديد" : "I accept the new price"}</button>
+                  </div>
+                )}
+                {state.productType === "observatory" && checkout.error && (
+                  <div>
+                    {checkout.booking && <p>{locale === "ar" ? "مرجع الحجز ورمزه:" : "Booking reference and code:"} {checkout.booking.booking_reference} / {checkout.booking.booking_code}</p>}
+                    <label><input type="checkbox" checked={supportConfirmed} onChange={(e) => setSupportConfirmed(e.target.checked)} /> {locale === "ar" ? "تواصلت مع الدعم وأكد لي أن إنشاء حجز جديد آمن بعد التحقق من المحاولة السابقة." : "I contacted support and they confirmed it is safe to make a new booking after checking the previous attempt."}</label>
+                    <button type="button" disabled={!supportConfirmed} onClick={() => void resolvePending()}>{locale === "ar" ? "إلغاء الحظر بعد تأكيد الدعم" : "Clear block after support confirmation"}</button>
+                    <p role="status">{recoveryMessage}</p>
+                  </div>
                 )}
                 <StepShell
                   state={state}

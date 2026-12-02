@@ -50,6 +50,7 @@ export function useBookingCheckout({
       rateLimit: tCheckout("rateLimit"),
       createFailed: tCheckout("createFailed"),
       createNetwork: tCheckout("createNetwork"),
+      observatoryCreateNetwork: tCheckout("observatoryCreateNetwork"),
       createRetry: tCheckout("createRetry"),
       incomplete: tCheckout("incomplete"),
       securing: tCheckout("securing"),
