@@ -156,7 +156,7 @@ export function StepReviewV2({
           marginBottom: "22px",
         }}
       >
-        {state.productType === "day_use" && (
+        {(state.productType === "day_use" || state.productType === "observatory") && (
           <>
             <Row label={t("review.experience")} value={t(state.ticketChoice === "observatory_experience" ? "summary.observatory" : "summary.dayUse")} />
             <Row
@@ -325,7 +325,7 @@ export function StepReviewV2({
             value={
               estimatedTotal == null
                 ? emDash
-                : state.productType === "day_use" && dayUseSettings
+                : (state.productType === "day_use" || state.productType === "observatory") && dayUseSettings
                   ? formatMoneyAmount(
                       estimatedTotal,
                       dayUseSettings.currency,

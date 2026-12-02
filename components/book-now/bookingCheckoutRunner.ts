@@ -2,6 +2,7 @@ import {
   ApiError,
   createBubbleStayBooking,
   createDayUseBooking,
+  createObservatoryBooking,
   initiatePayment,
   type ApiBooking,
   type PaymentGateway,
@@ -249,6 +250,7 @@ export type ValidationIssueTranslator = (
 
 export interface CheckoutRunnerDeps {
   createDayUse?: typeof createDayUseBooking;
+  createObservatory?: typeof createObservatoryBooking;
   createBubbleStay?: typeof createBubbleStayBooking;
   pay?: typeof initiatePayment;
   resolveGateway?: () => PaymentGateway;
@@ -333,6 +335,8 @@ export class BookingCheckoutRunner {
   ): Promise<ApiBooking | null> {
     if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return null;
     if (this.state.booking) return this.state.booking;
+    // An uncertain Observatory POST must never be repeated automatically.
+    if (wizard.productType === "observatory" && this.state.error?.kind === "network") return null;
 
     const prepared = prepareBookingPayload(wizard, accommodationTypes);
     if (!prepared) {
@@ -382,7 +386,9 @@ export class BookingCheckoutRunner {
       const booking =
         prepared.product === "day_use"
           ? await createDayUse(prepared.payload, locale)
-          : await createBubbleStay(prepared.payload, locale);
+          : prepared.product === "observatory"
+            ? await (this.deps.createObservatory ?? createObservatoryBooking)(prepared.payload, locale)
+            : await createBubbleStay(prepared.payload, locale);
 
       persist(booking);
       this.state = {
@@ -405,7 +411,7 @@ export class BookingCheckoutRunner {
         error: mapped,
         statusMessage: null,
       };
-      if (mapped.kind === "conflict") {
+      if (mapped.kind === "conflict" && wizard.productType === "bubble_stay") {
         this.deps.onBubbleConflict?.(mapped.message);
       }
       return null;

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Clock3, Sparkles, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import type { ObservatoryProduct } from "@/lib/api/observatory";
 import type { DayUseProduct } from "@/lib/api";
 import { formatMoneyAmount } from "./bookingMedia";
 import { PRODUCT_OPTIONS } from "./bookingSteps";
@@ -46,6 +47,9 @@ interface StepProductProps {
   dayUseProducts: DayUseProduct[];
   onSetTicketChoice: (choice: TicketChoice) => void;
   observatoryAvailable: boolean;
+  observatory: ObservatoryProduct | null;
+  observatoryStatus: "loading" | "ready" | "error";
+  onReloadObservatory: () => void;
 }
 
 /** Never fabricate a price. If currencies differ, don't show a misleading "from" quote. */
@@ -68,6 +72,7 @@ export function StepProduct({
   dayUseProducts,
   onSetTicketChoice,
   observatoryAvailable,
+  observatory, observatoryStatus, onReloadObservatory,
 }: StepProductProps) {
   const t = useTranslations("bookNow");
   const locale = useLocale();
@@ -111,7 +116,7 @@ export function StepProduct({
           const visual = VISUALS[option.id];
           const soon = Boolean(option.comingSoon || (option.id === "observatory_experience" && !observatoryAvailable));
           const isSelected = selected === option.id;
-          const price = soon ? null : lowestPublishedPrice(dayUseProducts, option.id);
+          const price = option.id === "observatory_experience" && observatory ? { amount: Number(observatory.price_per_guest), currency: observatory.currency } : soon ? null : lowestPublishedPrice(dayUseProducts, option.id);
           const priceText = price
             ? formatMoneyAmount(price.amount, price.currency, rtl ? "ar" : "en")
             : null;
@@ -158,10 +163,10 @@ export function StepProduct({
                 <h2 className="text-[clamp(26px,2.25vw,34px)] leading-[1.18]" style={{
                   color: TEXT, fontFamily: "var(--font-display)", fontWeight: 400,
                 }}>
-                  {t(`products.${option.messageKey}.title`)}
+                  {option.id === "observatory_experience" && observatory ? (rtl ? observatory.name_ar : observatory.name_en) : t(`products.${option.messageKey}.title`)}
                 </h2>
                 <p className="mt-3 min-h-[56px] text-[13px] leading-[1.75] sm:text-sm" style={{ color: "rgba(249,243,232,0.68)" }}>
-                  {t(`products.${option.messageKey}.description`)}
+                  {option.id === "observatory_experience" && observatory ? ((rtl ? observatory.description_ar : observatory.description_en) ?? t(`products.${option.messageKey}.description`)) : t(`products.${option.messageKey}.description`)}
                 </p>
                 <div className="mt-auto pt-6">
                   {priceText && (
@@ -232,6 +237,8 @@ export function StepProduct({
           );
         })}
       </div>
+      {observatoryStatus === "loading" && <p role="status">{t("dayUseDateGuests.loading")}</p>}
+      {observatoryStatus === "error" && <button type="button" onClick={onReloadObservatory}>{t("dayUseDateGuests.tryAgain")}</button>}
       <p className="mx-auto mt-7 max-w-xl text-center text-xs leading-6" style={{ color: "rgba(249,243,232,0.52)" }}>
         {t("products.availabilityNote")}
       </p>

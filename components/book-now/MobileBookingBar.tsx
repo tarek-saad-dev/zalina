@@ -45,14 +45,14 @@ export function MobileBookingBar({
   });
 
   const title =
-    state.productType === "day_use"
+    (state.productType === "day_use" || state.productType === "observatory")
       ? t(state.ticketChoice === "observatory_experience" ? "summary.observatory" : "summary.dayUse")
       : state.productType === "bubble_stay"
         ? t("summary.bubbleStay")
         : t("mobile.chooseExperience");
 
   let subtitle = t("mobile.dayUseOrBubbleStay");
-  if (state.productType === "day_use") {
+  if ((state.productType === "day_use" || state.productType === "observatory")) {
     subtitle = state.dayUse.visitDate
       ? t("mobile.visitSummary", {
           date: state.dayUse.visitDate,
@@ -91,7 +91,7 @@ export function MobileBookingBar({
     }
   } else if (estimatedTotal != null) {
     const formatted =
-      state.productType === "day_use" && dayUseCurrency
+      (state.productType === "day_use" || state.productType === "observatory") && dayUseCurrency
         ? formatMoneyAmount(estimatedTotal, dayUseCurrency, locale)
         : formatMoneyAmount(estimatedTotal, null, locale);
     totalText = t("mobile.est", { amount: formatted });

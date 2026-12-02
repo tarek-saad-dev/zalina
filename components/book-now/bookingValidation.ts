@@ -276,7 +276,7 @@ export function validateGuestDetails(
   guest: GuestDetailsState
 ): BookingValidationIssue[] {
   const issues: BookingValidationIssue[] = [];
-  if (!guest.name.trim()) {
+  if (!guest.name.trim() || guest.name.trim().length > 255) {
     issues.push({
       code: "invalid_guest_name",
       message: "Name is required.",
@@ -284,14 +284,14 @@ export function validateGuestDetails(
     });
   }
   const email = guest.email.trim();
-  if (!email.includes("@") || !email.includes(".")) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     issues.push({
       code: "invalid_guest_email",
       message: "Enter a valid email address.",
       field: "email",
     });
   }
-  if (!guest.phone.trim()) {
+  if (!guest.phone.trim() || guest.phone.trim().length > 20) {
     issues.push({
       code: "invalid_guest_phone",
       message: "Phone is required.",
@@ -327,7 +327,9 @@ export function validateFullBookingReadiness(
   if (state.productType === "day_use") {
     issues.push(...validateDayUseProduct(state.dayUse));
     issues.push(...validateDayUseDates(state.dayUse, now));
-  } else {
+  } else if (state.productType === "observatory") {
+    issues.push(...validateDayUseDates(state.dayUse, now));
+  } else if (state.productType === "bubble_stay") {
     issues.push(...validateBubbleStayDates(state.bubbleStay, now));
     issues.push(
       ...validateBubbleSelections(

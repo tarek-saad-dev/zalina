@@ -9,6 +9,7 @@ import { BookingSummary } from "./BookingSummary";
 import { MobileBookingBar } from "./MobileBookingBar";
 import { StepShell } from "./StepShell";
 import { useBookingLocale } from "./useBookingLocale";
+import { useObservatoryProduct } from "./useObservatoryProduct";
 import { useDayUseSettings } from "./useDayUseSettings";
 import { useAvailabilityCache } from "./useAvailabilityCache";
 import { useBookingCheckout } from "./useBookingCheckout";
@@ -19,11 +20,15 @@ import { productsForTicketChoice } from "./ticketProducts";
 
 interface BookNowPageProps {
   catalog: BookingCatalog;
+  observatorySalesEnabled?: boolean;
 }
 
-export function BookNowPage({ catalog }: BookNowPageProps) {
+export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNowPageProps) {
   const t = useTranslations("bookNow");
   const locale = useBookingLocale();
+  const observatoryQuery = useObservatoryProduct(locale);
+  const observatory = observatoryQuery.product;
+  const observatoryAvailable = observatorySalesEnabled && observatoryQuery.status === "ready" && observatory != null;
   const dayUseQuery = useDayUseSettings({
     enabled: true,
     locale,
@@ -56,6 +61,8 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
     markBookingCreated,
     canProceed,
   } = useBookingState(catalog, {
+    observatoryPricePerGuest: parseMoney(observatory?.price_per_guest),
+    observatoryAvailable,
     dayUseProducts: dayUseQuery.products,
     dayUseProductsStatus: dayUseQuery.status,
   });
@@ -72,9 +79,9 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
     );
   }, [eligibleDayUseProducts, state.dayUse.productId]);
 
-  const dayUseSettings = selectedDayUseProduct
-    ? dayUseProductToSettings(selectedDayUseProduct)
-    : null;
+  const dayUseSettings = state.productType === "observatory" && observatory
+    ? { price_per_guest: observatory.price_per_guest, currency: observatory.currency, is_active: true, booking_notice: null }
+    : selectedDayUseProduct ? dayUseProductToSettings(selectedDayUseProduct) : null;
   const dayUsePrice = parseMoney(selectedDayUseProduct?.price_per_guest);
   const currentTicket = state.ticketChoice === "observatory_experience" ? "observatory_experience" :
     state.ticketChoice === "cabin_stay" ? "cabin_stay" : "day_use";
@@ -145,7 +152,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
   } = useBookingCheckout({
     state,
     accommodationTypes,
-    dayUsePricePerGuest: dayUsePrice == null ? null : dayUsePrice + lanternPrice,
+    dayUsePricePerGuest: state.productType === "observatory" ? parseMoney(observatory?.price_per_guest) : dayUsePrice == null ? null : dayUsePrice + lanternPrice,
     locale,
     onBubbleConflict: handleBubbleConflict,
   });
@@ -222,6 +229,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
   };
 
   const handleCheckoutCta = () => {
+    if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
       void retryPayment();
@@ -246,6 +254,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
   const lastStepCanProceed =
     isLastStep &&
     canSubmit &&
+    (state.productType !== "observatory" || observatoryAvailable || checkout.booking != null) &&
     productSelectionValid &&
     (state.lanternAddOnId == null || lanternSelected) &&
     checkout.phase !== "expired" &&
@@ -320,13 +329,17 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
                   estimatedTotal={estimatedWithAddOn}
                   dayUseProducts={eligibleDayUseProducts}
                   allDayUseProducts={dayUseQuery.products}
+                  observatory={observatory}
+                  observatoryAvailable={observatoryAvailable}
+                  observatoryStatus={observatoryQuery.status}
+                  onReloadObservatory={() => void observatoryQuery.reload()}
                   lanternOption={lanternOption}
                   lanternStatus={ticketAddOnQuery.status}
                   onToggleLantern={() => setLanternAddOnId(lanternSelected ? null : lanternOption?.id ?? null)}
                   dayUseSettings={dayUseSettings}
-                  dayUseSettingsStatus={dayUseQuery.status}
+                  dayUseSettingsStatus={state.productType === "observatory" ? observatoryQuery.status : dayUseQuery.status}
                   dayUseSettingsError={dayUseQuery.error}
-                  onReloadDayUseSettings={() => void dayUseQuery.reload()}
+                  onReloadDayUseSettings={() => void (state.productType === "observatory" ? observatoryQuery.reload() : dayUseQuery.reload())}
                   onSelectDayUseProduct={setDayUseProductId}
                   getAvailability={getAvailability}
                   fetchAvailability={(input) => fetchAvailability(input)}

@@ -50,6 +50,8 @@ function newSelectionKey(): string {
 export function useBookingState(
   catalog: BookingCatalog,
   options: {
+    observatoryPricePerGuest?: number | null;
+    observatoryAvailable?: boolean;
     dayUseProducts?: DayUseProduct[];
     dayUseProductsStatus?: "idle" | "loading" | "ready" | "error";
     /** @deprecated Prefer dayUseProducts — kept for tests. */
@@ -59,6 +61,8 @@ export function useBookingState(
   } = {}
 ) {
   const {
+    observatoryPricePerGuest = null,
+    observatoryAvailable = false,
     dayUseProducts = [],
     dayUseProductsStatus = "idle",
     dayUsePricePerGuest: dayUsePriceOverride = null,
@@ -106,7 +110,7 @@ export function useBookingState(
       return {
         ...prev,
         productType: type,
-        ticketChoice: type === "bubble_stay" ? "cabin_stay" : "day_use",
+        ticketChoice: type === "bubble_stay" ? "cabin_stay" : type === "observatory" ? "observatory_experience" : "day_use",
         lanternAddOnId: null,
         currentStepIndex: 0,
         dayUse:
@@ -128,7 +132,7 @@ export function useBookingState(
       if (prev.ticketChoice === choice) return prev;
       return {
         ...prev,
-        productType: choice === "cabin_stay" ? "bubble_stay" : "day_use",
+        productType: choice === "cabin_stay" ? "bubble_stay" : choice === "observatory_experience" ? "observatory" : "day_use",
         ticketChoice: choice,
         lanternAddOnId: null,
         dayUse: createEmptyDayUseState(),
@@ -439,7 +443,7 @@ export function useBookingState(
         case "day_use_product":
           return validateDayUseProduct(state.dayUse).length === 0;
         case "date_guests":
-          if (dayUseActive === false) return false;
+          if (state.productType === "observatory" ? !observatoryAvailable : dayUseActive === false) return false;
           return validateDayUseDates(state.dayUse).length === 0;
         case "dates_guests":
           return validateBubbleStayDates(state.bubbleStay).length === 0;
@@ -454,6 +458,7 @@ export function useBookingState(
         case "guest_details":
           return validateGuestDetails(state.guest).length === 0;
         case "review":
+          if (state.productType === "observatory" && !observatoryAvailable) return false;
           if (state.productType === "day_use" && dayUseActive === false) {
             return false;
           }
@@ -464,7 +469,7 @@ export function useBookingState(
           return false;
       }
     },
-    [state, accommodationTypes, dayUseActive]
+    [state, accommodationTypes, dayUseActive, observatoryAvailable]
   );
 
   const derived = useMemo(
@@ -475,13 +480,13 @@ export function useBookingState(
       estimatedTotal: selectEstimatedTotal(
         state,
         accommodationTypes,
-        dayUsePricePerGuest
+        state.productType === "observatory" ? observatoryPricePerGuest : dayUsePricePerGuest
       ),
       dayUseBookingInput: getDayUseBookingInput(state),
       bubbleStayBookingInput: getBubbleStayBookingInput(state),
       readinessIssues: validateFullBookingReadiness(state, accommodationTypes),
     }),
-    [state, accommodationTypes, dayUsePricePerGuest]
+    [state, accommodationTypes, dayUsePricePerGuest, observatoryPricePerGuest]
   );
 
   return {

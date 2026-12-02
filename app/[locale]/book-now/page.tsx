@@ -7,7 +7,7 @@ import {
   localeFromParams,
 } from "@/lib/i18n/metadata";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 type Props = {
   params: { locale: string };
@@ -53,5 +53,5 @@ export default async function BookNow({ params }: Props) {
       ),
   };
 
-  return <BookNowPage catalog={catalog} />;
+  return <BookNowPage catalog={catalog} observatorySalesEnabled={process.env.OBSERVATORY_SALES_ENABLED === "true"} />;
 }

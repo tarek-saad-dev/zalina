@@ -73,7 +73,7 @@ export function BookingSummary({
       : 0;
 
   const productLabel =
-    state.productType === "day_use"
+    (state.productType === "day_use" || state.productType === "observatory")
       ? t(state.ticketChoice === "observatory_experience" ? "summary.observatory" : "summary.dayUse")
       : state.productType === "bubble_stay"
         ? t("summary.bubbleStay")
@@ -88,7 +88,7 @@ export function BookingSummary({
   const estimateLabel =
     estimatedTotal == null
       ? emDash
-      : state.productType === "day_use" && dayUseSettings
+      : (state.productType === "day_use" || state.productType === "observatory") && dayUseSettings
         ? formatMoneyAmount(estimatedTotal, dayUseSettings.currency, locale)
         : formatMoneyAmount(estimatedTotal, null, locale);
 
@@ -124,7 +124,7 @@ export function BookingSummary({
 
       <SummaryRow label={t("summary.experience")} value={productLabel} />
 
-      {state.productType === "day_use" && (
+      {(state.productType === "day_use" || state.productType === "observatory") && (
         <>
           <SummaryRow
             label={t("summary.visit")}
