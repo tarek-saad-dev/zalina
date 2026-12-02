@@ -144,8 +144,8 @@ async function get(context,path,locale) {
           }
           const countdown=page.locator('.event-countdown');
           const start=typeof event.event_starts_at==='string'?Date.parse(event.event_starts_at):NaN;
-          const remaining=Math.ceil((start-Date.now())/1000);
-          if(Number.isFinite(remaining)&&remaining>5){
+          const countdownRemaining=Math.ceil((start-Date.now())/1000);
+          if(Number.isFinite(countdownRemaining)&&countdownRemaining>5){
             await countdown.waitFor({state:'visible',timeout:15000});
             assert.equal(await countdown.locator('time').getAttribute('datetime'),event.event_starts_at);
             const digits=(await countdown.locator('.event-countdown-cell bdi').allTextContents()).map(Number);
@@ -156,7 +156,7 @@ async function get(context,path,locale) {
             await countdown.scrollIntoViewIfNeeded();
             await countdown.screenshot({path:artifact+'/'+tag+'-countdown.png',animations:'disabled'});
             console.log('PASS LIVE COUNTDOWN FUTURE '+tag);
-          } else if(!Number.isFinite(remaining)||remaining<=0){
+          } else if(!Number.isFinite(countdownRemaining)||countdownRemaining<=0){
             await countdown.waitFor({state:'hidden',timeout:15000});
             console.log('PASS LIVE COUNTDOWN NOT APPLICABLE '+tag+' (missing or elapsed start)');
           } else console.log('SKIP LIVE COUNTDOWN BOUNDARY '+tag);
