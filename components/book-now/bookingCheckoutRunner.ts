@@ -19,6 +19,7 @@ import {
   type CheckoutPhase,
   type CheckoutState,
 } from "./checkoutTypes";
+import { OBSERVATORY_LOCK, OBSERVATORY_MARKER } from "./observatoryRecovery";
 import { prepareBookingPayload } from "./prepareBookingPayload";
 import { resolvePaymentGateway } from "./paymentGateway";
 import {
@@ -251,6 +252,7 @@ export type ValidationIssueTranslator = (
 ) => string;
 
 export interface CheckoutRunnerDeps {
+  onStateChange?: (state: CheckoutState) => void;
   createDayUse?: typeof createDayUseBooking;
   createObservatory?: typeof createObservatoryBooking;
   createBubbleStay?: typeof createBubbleStayBooking;
@@ -268,7 +270,9 @@ export interface CheckoutRunnerDeps {
  * Booking creation is NOT client-idempotent; payment initiation is.
  */
 export class BookingCheckoutRunner {
-  state: CheckoutState = createInitialCheckoutState();
+  private currentState: CheckoutState = createInitialCheckoutState();
+  get state() { return this.currentState; }
+  set state(value: CheckoutState) { this.currentState = value; this.deps.onStateChange?.(value); }
   private inFlight = false;
   private createCount = 0;
   private payCount = 0;
@@ -341,7 +345,7 @@ export class BookingCheckoutRunner {
         this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
         return null;
       }
-      return navigator.locks.request("zalina.observatory.create", { ifAvailable: true }, async (lock) => {
+      return navigator.locks.request(OBSERVATORY_LOCK, { ifAvailable: true }, async (lock) => {
         if (!lock) {
           this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
           return null;
@@ -380,7 +384,7 @@ export class BookingCheckoutRunner {
 
     // Persist before sending: a reload or interrupted response must not permit a second POST.
     const observatory = prepared.product === "observatory";
-    const key = "zalina.observatory.create.pending";
+    const key = OBSERVATORY_MARKER;
     if (observatory) {
       try {
         const storage = window.localStorage;
@@ -425,13 +429,17 @@ export class BookingCheckoutRunner {
         // Retain the successful response even if durable storage fails.
         this.state = { phase: "created", booking, error: null, estimateAtCreate: estimate, statusMessage: this.copy.reserved };
       }
+      if (observatory) {
+        // Record the known identity even if session storage is unavailable.
+        if (window.localStorage.getItem(key) !== "1") throw new Error("Observatory marker changed");
+        window.localStorage.setItem(key, JSON.stringify({ version: 1, reference: booking.booking_reference, code: booking.booking_code }));
+      }
       persist(booking);
       if (observatory) {
         const saved = loadPendingPaymentBooking();
         if (saved?.booking_reference !== booking.booking_reference || saved.booking_code !== booking.booking_code) {
           throw new Error("Observatory recovery details were not saved");
         }
-        // Keep the shared marker: session storage is not shared with other tabs.
       }
       this.state = {
         phase: "created",

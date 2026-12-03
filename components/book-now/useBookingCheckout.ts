@@ -95,6 +95,7 @@ export function useBookingCheckout({
   const runnerRef = useRef<BookingCheckoutRunner | null>(null);
   if (!runnerRef.current) {
     runnerRef.current = new BookingCheckoutRunner({
+      onStateChange: (next) => setCheckout({ ...next }),
       onBubbleConflict: (message) => onConflictRef.current?.(message),
       navigate: (url, bookingRef) => {
         if (typeof window === "undefined") return;
@@ -170,7 +171,7 @@ export function useBookingCheckout({
   }, [checkout.booking, checkout.phase, markExpiredIfNeeded]);
 
   const startNewReservation = useCallback(() => {
-    clearPendingPaymentBooking();
+    if (runnerRef.current?.state.booking?.product_type !== "observatory") clearPendingPaymentBooking();
     runnerRef.current?.reset();
     setCheckout(createInitialCheckoutState());
   }, []);
@@ -184,12 +185,14 @@ export function useBookingCheckout({
     if (runner.state.booking && markExpiredIfNeeded(runner.state.booking)) {
       return;
     }
-    await runner.reserveAndPay(
+    const operation = runner.reserveAndPay(
       state,
       accommodationTypes,
       dayUsePricePerGuest,
       locale
     );
+    syncFromRunner();
+    await operation;
     syncFromRunner();
   }, [
     accommodationTypes,

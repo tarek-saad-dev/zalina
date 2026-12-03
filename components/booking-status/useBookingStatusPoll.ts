@@ -6,6 +6,7 @@ import { isDurableTerminalBooking, shouldPollBooking } from "./bookingStatusMode
 import { BOOKING_POLL_RATE_LIMIT_PAUSE_MS, nextPollDelayMs } from "./bookingPollSchedule";
 import { shouldPollEventBooking } from "@/lib/api/event-view";
 import type { EventBooking } from "@/lib/api/events";
+import { releaseObservatoryMarker } from "@/components/book-now/observatoryRecovery";
 import { clearPendingPaymentBooking } from "@/components/book-now/paymentHandoffStorage";
 
 const shouldPoll = (booking: ApiBooking | null) => booking && (booking.product_type as string) === "event" ? shouldPollEventBooking(booking as unknown as EventBooking) : shouldPollBooking(booking);
@@ -37,7 +38,10 @@ export function useBookingStatusPoll({ reference, locale, enabled = true }: UseB
         if (!valid(g)) return null;
         if (next.booking_reference !== g.reference) throw new Error("Booking reference mismatch");
         g.booking = next; g.rateLimit = 0; g.notFound = false;
-        if (isDurableTerminalBooking(next)) clearPendingPaymentBooking(next.booking_reference);
+        if (isDurableTerminalBooking(next)) {
+          await releaseObservatoryMarker(next);
+          if (valid(g)) clearPendingPaymentBooking(next.booking_reference);
+        }
         update(g, { booking: next, fetchState: "ready", rateLimitedUntil: null });
         return next;
       } catch (err) {

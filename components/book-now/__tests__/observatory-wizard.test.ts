@@ -74,3 +74,21 @@ it("does not create when another tab holds the Web Lock", async () => {
     expect(request).toHaveBeenCalledTimes(1);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("publishes creating before a deferred create completes", async () => {
+  const { BookingCheckoutRunner } = await import("../bookingCheckoutRunner");
+  const { vi } = await import("vitest");
+  const state = createInitialBookingState();
+  state.productType = "day_use";
+  state.dayUse = { productId: 1, visitDate: "2099-12-15", guests: 3 };
+  state.guest = { name: "Guest", email: "guest@example.com", phone: "+201000000000" };
+  let reject!: (error: Error) => void;
+  const create = vi.fn(() => new Promise<any>((_, fail) => { reject = fail; }));
+  const phases: string[] = [];
+  const runner = new BookingCheckoutRunner({ createDayUse: create, onStateChange: next => phases.push(next.phase) });
+  const operation = runner.create(state, []);
+  expect(phases).toContain("creating");
+  reject(new Error("failed"));
+  await operation;
+  expect(phases.at(-1)).toBe("error");
+});

@@ -94,9 +94,12 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   const productSelectionValid = state.productType !== "day_use" ||
     state.dayUse.productId == null || selectedDayUseProduct != null;
 
+  const operationLocked = useRef(false);
+  const checkingObservatory = useRef(false);
+
   // Never submit an add-on that has disappeared, changed currency, or is not checkout-ready.
   useEffect(() => {
-    if (state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && !lanternSelected) {
+    if (!operationLocked.current && state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && !lanternSelected) {
       setLanternAddOnId(null);
     }
   }, [state.lanternAddOnId, ticketAddOnQuery.status, lanternSelected, setLanternAddOnId]);
@@ -157,6 +160,8 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     onBubbleConflict: handleBubbleConflict,
   });
 
+  operationLocked.current = isBusy || operationLocked.current && checkingObservatory.current;
+
   // Sync reference into wizard state for Phase 5 recovery surfaces
   const lastSyncedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -198,14 +203,14 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
 
   // Ticket cards are the action; don't require a second Continue click.
   const handleChooseTicket = (choice: Parameters<typeof setTicketChoice>[0]) => {
-    if (hasActiveHold || isBusy) return;
+    if (hasActiveHold || isBusy || checkingObservatory.current) return;
     setTicketChoice(choice);
     nextStep();
     scrollToBookingTop();
   };
 
   const handleNext = () => {
-    if (hasActiveHold || !productSelectionValid) return;
+    if (hasActiveHold || isBusy || checkingObservatory.current || !productSelectionValid) return;
     if (proceed) {
       nextStep();
       scrollToBookingTop();
@@ -213,7 +218,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   };
 
   const handleBack = () => {
-    if (isBusyCheckoutPhase(checkout.phase)) return;
+    if (isBusyCheckoutPhase(checkout.phase) || checkingObservatory.current) return;
     if (hasActiveHold) {
       // Editing after hold requires deliberate restart
       return;
@@ -228,7 +233,9 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     jumpToStepId("bubbles");
   };
 
-  const checkingObservatory = useRef(false);
+
+  const [checkingPrice, setCheckingPrice] = useState(false);
+  const interactionBusy = isBusy || checkingPrice;
   const latestState = useRef(state);
   latestState.current = state;
   const [quoteChange, setQuoteChange] = useState<{ oldPrice: string; oldCurrency: string; newPrice: string; newCurrency: string } | null>(null);
@@ -246,6 +253,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     });
   };
   const handleCheckoutCta = async () => {
+    if (checkingObservatory.current || isBusy) return;
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
@@ -255,6 +263,8 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     if (!checkout.booking && state.productType === "observatory") {
       if (checkingObservatory.current) return;
       checkingObservatory.current = true;
+      operationLocked.current = true;
+      setCheckingPrice(true);
       const intent = state;
       try {
         const fresh = await observatoryQuery.reload();
@@ -265,13 +275,13 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
         }
         if (quoteChange) return;
         await reserveAndPay();
-      } finally { checkingObservatory.current = false; }
+      } finally { checkingObservatory.current = false; operationLocked.current = false; setCheckingPrice(false); }
       return;
     }
     void reserveAndPay();
   };
 
-  const summaryCTALabel = isBusy
+  const summaryCTALabel = interactionBusy
     ? checkout.phase === "creating"
       ? t("cta.securing")
       : checkout.phase === "initiating_payment" ||
@@ -286,7 +296,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
 
   const lastStepCanProceed =
     isLastStep &&
-    canSubmit &&
+    canSubmit && !interactionBusy &&
     (state.productType !== "observatory" || observatoryAvailable || checkout.booking != null) &&
     productSelectionValid &&
     (state.lanternAddOnId == null || lanternSelected) &&
@@ -307,7 +317,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
           steps={activeSteps}
           currentStepIndex={state.currentStepIndex}
           onStepClick={(index) => {
-            if (hasActiveHold || isBusy) return;
+            if (hasActiveHold || interactionBusy || checkingObservatory.current) return;
             goToStep(index);
             scrollToBookingTop();
           }}
@@ -354,17 +364,18 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                 {state.productType === "observatory" && quoteChange && (
                   <div role="alert">
                     <p>{locale === "ar" ? "تغير سعر الفرد:" : "The price per guest changed:"} {quoteChange.oldPrice} {quoteChange.oldCurrency} → {quoteChange.newPrice} {quoteChange.newCurrency}</p>
-                    <button type="button" onClick={() => setQuoteChange(null)}>{locale === "ar" ? "أوافق على السعر الجديد" : "I accept the new price"}</button>
+                    <button type="button" disabled={interactionBusy} onClick={() => setQuoteChange(null)}>{locale === "ar" ? "أوافق على السعر الجديد" : "I accept the new price"}</button>
                   </div>
                 )}
                 {state.productType === "observatory" && checkout.error && (
                   <div>
                     {checkout.booking && <p>{locale === "ar" ? "مرجع الحجز ورمزه:" : "Booking reference and code:"} {checkout.booking.booking_reference} / {checkout.booking.booking_code}</p>}
                     <label><input type="checkbox" checked={supportConfirmed} onChange={(e) => setSupportConfirmed(e.target.checked)} /> {locale === "ar" ? "تواصلت مع الدعم وأكد لي أن إنشاء حجز جديد آمن بعد التحقق من المحاولة السابقة." : "I contacted support and they confirmed it is safe to make a new booking after checking the previous attempt."}</label>
-                    <button type="button" disabled={!supportConfirmed} onClick={() => void resolvePending()}>{locale === "ar" ? "إلغاء الحظر بعد تأكيد الدعم" : "Clear block after support confirmation"}</button>
+                    <button type="button" disabled={!supportConfirmed || interactionBusy} onClick={() => void resolvePending()}>{locale === "ar" ? "إلغاء الحظر بعد تأكيد الدعم" : "Clear block after support confirmation"}</button>
                     <p role="status">{recoveryMessage}</p>
                   </div>
                 )}
+                <fieldset disabled={interactionBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
                 <StepShell
                   state={state}
                   currentStep={currentStep}
@@ -392,7 +403,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                   fetchAvailability={(input) => fetchAvailability(input)}
                   onNext={handleNext}
                   onBack={handleBack}
-                  canProceed={proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !isBusy && !hasActiveHold}
+                  canProceed={proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !interactionBusy && !hasActiveHold}
                   onSetTicketChoice={handleChooseTicket}
                   onSetVisitDate={setVisitDate}
                   onSetDayUseGuests={setDayUseGuests}
@@ -409,6 +420,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                   onStartNewReservation={startNewReservation}
                   onReturnToBubbles={handleReturnToBubbles}
                 />
+                </fieldset>
               </div>
             </div>
 
@@ -438,7 +450,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                 canProceed={
                   isLastStep
                     ? lastStepCanProceed
-                    : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !isBusy && !hasActiveHold
+                    : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !interactionBusy && !hasActiveHold
                 }
                 ctaLabel={summaryCTALabel}
               />
@@ -457,7 +469,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
         canProceed={
           isLastStep
             ? lastStepCanProceed
-            : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !isBusy && !hasActiveHold
+            : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !interactionBusy && !hasActiveHold
         }
         ctaLabel={
           isLastStep
