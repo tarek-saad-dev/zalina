@@ -676,3 +676,82 @@ it("keeps a deferred payment locked across expiry and permits reset after an aut
     expect(runner.reset()).toBe(true);
   } finally { vi.useRealTimers(); }
 });
+
+
+describe("Observatory payment recovery gate", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function recoveryFixture(promotion: "throw" | "ignore" | "ok", sessionAvailable = false) {
+    const markerKey = "zalina.observatory.create.pending";
+    const local = new Map<string, string>();
+    const session = new Map<string, string>();
+    let available = sessionAvailable;
+    const makeStore = (data: Map<string, string>) => ({
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+      removeItem: (key: string) => { data.delete(key); },
+    });
+    const store = makeStore(local);
+    vi.stubGlobal("window", {
+      localStorage: { ...store, setItem: (key: string, value: string) => {
+        if (key === markerKey && JSON.parse(value).version === 1) {
+          if (promotion === "throw") throw new Error("promotion failed");
+          if (promotion === "ignore") return;
+        }
+        store.setItem(key, value);
+      } },
+      get sessionStorage() { if (!available) throw new Error("session unavailable"); return makeStore(session); },
+    });
+    vi.stubGlobal("navigator", { locks: { request: async (_: string, __: unknown, cb: (lock: object) => unknown) => cb({}) } });
+    const booking = sampleBooking({ product_type: "observatory" });
+    const state = { ...dayUseReady(), productType: "observatory" as const };
+    state.dayUse = { productId: null, visitDate: "2099-12-15", guests: 2 };
+    const create = vi.fn().mockResolvedValue(booking);
+    const pay = vi.fn().mockResolvedValue({ payment_url: "https://accept.paymob.com/pay" });
+    const navigate = vi.fn();
+    const runner = new BookingCheckoutRunner({ createObservatory: create, pay, navigate, resolveGateway: () => "paymob" });
+    return { runner, state, booking, create, pay, navigate, local, markerKey, enableSession: () => { available = true; } };
+  }
+
+  it.each(["throw", "ignore"] as const)("blocks retry after %s marker promotion and unavailable session", async promotion => {
+    const f = recoveryFixture(promotion);
+    await f.runner.reserveAndPay(f.state, TYPES);
+    expect(f.runner.state.booking).toEqual(f.booking);
+    expect(f.runner.state.phase).toBe("error");
+    expect(JSON.parse(f.local.get(f.markerKey)!).version).toBe(2);
+    await f.runner.retryPayment();
+    f.enableSession();
+    await f.runner.retryPayment();
+    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.pay).not.toHaveBeenCalled();
+    expect(f.navigate).not.toHaveBeenCalled();
+    expect(JSON.parse(f.local.get(f.markerKey)!).version).toBe(2);
+  });
+
+  it("retries the same booking when matching marker exists and session storage becomes available", async () => {
+    const f = recoveryFixture("ok");
+    await f.runner.reserveAndPay(f.state, TYPES);
+    expect(f.runner.state.phase).toBe("error");
+    await f.runner.retryPayment();
+    expect(f.pay).not.toHaveBeenCalled();
+    f.enableSession();
+    await f.runner.retryPayment();
+    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.pay).toHaveBeenCalledTimes(1);
+    expect(f.navigate).toHaveBeenCalledTimes(1);
+    expect(loadPendingPaymentBooking()?.booking_reference).toBe(f.booking.booking_reference);
+  });
+
+  it("blocks redirect if the known marker changes while payment is in flight", async () => {
+    const f = recoveryFixture("ok", true);
+    f.pay.mockImplementationOnce(async () => {
+      f.local.set(f.markerKey, JSON.stringify({ version: 2, attemptId: "different" }));
+      return { payment_url: "https://accept.paymob.com/pay" };
+    });
+    await f.runner.reserveAndPay(f.state, TYPES);
+    expect(f.pay).toHaveBeenCalledTimes(1);
+    expect(f.navigate).not.toHaveBeenCalled();
+    expect(f.runner.state.phase).toBe("error");
+    expect(JSON.parse(f.local.get(f.markerKey)!).attemptId).toBe("different");
+  });
+});
