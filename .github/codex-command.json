@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
-  "number": 55,
+  "action": "EXECUTE",
+  "number": 54,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-55-review-6-3bb50b9"
+  "request_id": "issue-54-browser-qa-fae2943"
 }
