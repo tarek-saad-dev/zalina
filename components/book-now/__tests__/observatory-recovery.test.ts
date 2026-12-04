@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { releaseObservatoryMarker } from "../observatoryRecovery";
+import { releaseObservatoryMarker, clearObservatoryMarkerAfterSupport } from "../observatoryRecovery";
 
 const key = "zalina.observatory.create.pending";
 const booking = {
@@ -67,4 +67,25 @@ it('reads only a minimal known marker and handles inaccessible storage', async (
   expect(readObservatoryMarker()).toBeNull();
   vi.stubGlobal('window', { localStorage: { getItem: () => { throw Error('unavailable'); } } });
   expect(readObservatoryMarker()).toBeNull();
+});
+
+
+describe("support-confirmed reset", () => {
+  it.each(["throw", "reject", "busy", "changed"])("fails closed for %s", async mode => {
+    const removeItem = vi.fn();
+    const request = mode === "throw" ? () => { throw Error("lock"); } : mode === "reject" ? () => Promise.reject(Error("lock")) : async (_: string, __: unknown, cb: (lock: object | null) => unknown) => cb(mode === "busy" ? null : {});
+    vi.stubGlobal("navigator", { locks: { request } });
+    vi.stubGlobal("window", { localStorage: { getItem: () => mode === "changed" ? "replacement" : "1", removeItem } });
+    await expect(clearObservatoryMarkerAfterSupport("1")).resolves.toBe(false);
+    expect(removeItem).not.toHaveBeenCalled();
+  });
+  it("clears only the marker captured for support confirmation", async () => {
+    let marker: string | null = "1";
+    vi.stubGlobal("window", { localStorage: { getItem: () => marker, removeItem: () => { marker = null; } } });
+    vi.stubGlobal("navigator", { locks: { request: async (_: string, __: unknown, cb: (lock: object) => unknown) => cb({}) } });
+    await expect(clearObservatoryMarkerAfterSupport(null)).resolves.toBe(false);
+    expect(marker).toBe("1");
+    await expect(clearObservatoryMarkerAfterSupport("1")).resolves.toBe(true);
+    expect(marker).toBeNull();
+  });
 });

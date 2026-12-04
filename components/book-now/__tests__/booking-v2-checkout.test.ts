@@ -634,14 +634,15 @@ describe('in-flight checkout safeguards', () => {
   it('does not reset while payment is unresolved', async () => {
     let finish!: (value: any) => void;
     const navigate = vi.fn();
-    const runner = new BookingCheckoutRunner({ pay: () => new Promise(resolve => { finish = resolve; }), resolveGateway: () => 'mock', persist: () => {}, navigate });
+    const runner = new BookingCheckoutRunner({ pay: () => new Promise(resolve => { finish = resolve; }), resolveGateway: () => 'paymob', persist: () => {}, navigate });
     const booking = sampleBooking();
     const pending = runner.pay(booking);
-    runner.reset();
+    expect(runner.reset()).toBe(false);
     expect(runner.state.phase).toBe('initiating_payment');
     finish({ payment_url: 'https://accept.paymob.com/pay' });
     await pending;
-    expect(runner.state.phase).not.toBe('idle');
+    expect(runner.state.phase).toBe('redirecting');
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
   it.each(['reject', 'throw', 'busy'])('handles %s lock acquisition without posting', async mode => {
     const createObservatory = vi.fn();
@@ -653,4 +654,25 @@ describe('in-flight checkout safeguards', () => {
     expect(createObservatory).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
+});
+
+
+it("keeps a deferred payment locked across expiry and permits reset after an authoritative rejection", async () => {
+  vi.useFakeTimers();
+  try {
+    const booking = sampleBooking({ hold_expires_at: new Date(Date.now() + 1000).toISOString(), payment_expires_at: new Date(Date.now() + 1000).toISOString() });
+    let fail!: (error: Error) => void;
+    const navigate = vi.fn();
+    const runner = new BookingCheckoutRunner({ pay: () => new Promise((_, reject) => { fail = reject; }), resolveGateway: () => "paymob", persist: () => {}, navigate });
+    const pending = runner.pay(booking);
+    vi.advanceTimersByTime(2000);
+    expect(isHoldExpired(booking)).toBe(true);
+    expect(runner.reset()).toBe(false);
+    expect(runner.state.phase).toBe("initiating_payment");
+    fail(new ApiError("expired", 422));
+    await expect(pending).resolves.toBe(false);
+    expect(runner.state.phase).toBe("expired");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(runner.reset()).toBe(true);
+  } finally { vi.useRealTimers(); }
 });

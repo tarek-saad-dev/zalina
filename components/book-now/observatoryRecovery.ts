@@ -35,3 +35,20 @@ export async function releaseObservatoryMarker(booking: ApiBooking): Promise<voi
     // Unknown, legacy, or inaccessible markers remain blocked for support recovery.
   }
 }
+
+/** Capture the marker before support confirmation; never clear a different attempt. */
+export function readObservatoryResetSnapshot(): string | null {
+  try { return window.localStorage.getItem(OBSERVATORY_MARKER); } catch { return null; }
+}
+
+export async function clearObservatoryMarkerAfterSupport(expected: string | null): Promise<boolean> {
+  if (!expected) return false;
+  try {
+    if (!navigator.locks?.request) return false;
+    return await navigator.locks.request(OBSERVATORY_LOCK, { ifAvailable: true }, (lock) => {
+      if (!lock || window.localStorage.getItem(OBSERVATORY_MARKER) !== expected) return false;
+      window.localStorage.removeItem(OBSERVATORY_MARKER);
+      return window.localStorage.getItem(OBSERVATORY_MARKER) === null;
+    });
+  } catch { return false; }
+}
