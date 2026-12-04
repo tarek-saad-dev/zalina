@@ -2,6 +2,8 @@
 const http = require('node:http');
 const assert = require('node:assert/strict');
 const host = '127.0.0.1', port = 4188;
+const nonce = process.env.OBSERVATORY_QA_NONCE;
+if (!/^[a-f0-9]{64}$/.test(nonce || '')) throw new Error('Start fixture with observatory-browser-run.cjs');
 let control = {}, counts = { create: 0, pay: 0 }, booking = null;
 const product = { id: 1, slug: 'fixture-observatory', name_en: 'Fixture Observatory', name_ar: 'مرصد تجريبي', description_en: null, description_ar: null, price_per_guest: '700.00', currency: 'USD', is_active: true, product_type: 'observatory', has_subtypes: false };
 function send(res, status, data) { res.writeHead(status, {'content-type':'application/json','cache-control':'no-store'}); res.end(JSON.stringify(status < 400 ? {success:true,message:'Success',data} : {success:false,message:'Fixture error'})); }
@@ -11,7 +13,7 @@ http.createServer((req,res) => {
   const path = url.pathname;
   if (path === '/__fixture' && req.method === 'POST') return read(req, input => { control=input; counts={create:0,pay:0}; booking=null; send(res,200,counts); });
   if (path === '/__fixture' && req.method === 'GET') return send(res,200,counts);
-  if (path === '/api/v1/observatory' && req.method === 'GET') return control.catalog === 'error' ? send(res,503,null) : send(res,200,control.catalog === 'null' ? null : {...product, ...(control.price ? {price_per_guest:control.price} : {}), ...(control.currency ? {currency:control.currency} : {})});
+  if (path === '/api/v1/observatory' && req.method === 'GET') return control.catalog === 'error' ? send(res,503,null) : send(res,200,control.catalog === 'null' ? null : {...product, fixture_nonce: nonce, ...(control.price ? {price_per_guest:control.price} : {}), ...(control.currency ? {currency:control.currency} : {})});
   if (['/api/v1/accommodations','/api/v1/day-use'].includes(path) && req.method === 'GET') return send(res,200,[]);
   if (path === '/api/v1/bookings' && req.method === 'POST') return read(req, input => {
     counts.create++; counts.lastCreate=input;

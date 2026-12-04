@@ -1,4 +1,6 @@
 // Run only against the loopback fixture, never a production service.
+const nonce = process.env.OBSERVATORY_QA_NONCE;
+if (!process.send || !/^[a-f0-9]{64}$/.test(nonce || '')) throw new Error('Run scripts/observatory-browser-run.cjs; standalone smoke is disabled');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -6,6 +8,12 @@ const base = 'http://127.0.0.1:3000', fixture = 'http://127.0.0.1:4188';
 const mode = process.argv[2];
 if (!['disabled','enabled'].includes(mode)) throw new Error('Specify disabled or enabled');
 async function control(value) { const r = await fetch(fixture+'/__fixture',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(value)}); assert.equal(r.status,200); }
+async function verifyFixtureProxy() {
+  const response = await fetch(base+'/api/v1/observatory',{redirect:'error',signal:AbortSignal.timeout(10000)});
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.equal(body.data?.fixture_nonce,nonce,'Next proxy does not point to this run’s fixture');
+}
 async function counts() { return (await (await fetch(fixture+'/__fixture')).json()).data; }
 async function isolated(browser, options = {}) {
   const context = await browser.newContext({...options,serviceWorkers:'block',reducedMotion:'reduce'});
@@ -18,6 +26,7 @@ async function isolated(browser, options = {}) {
   try {
     for (const width of [375,1280]) for (const locale of ['en','ar']) {
       await control({});
+      await verifyFixtureProxy();
       const context = await isolated(browser,{viewport:{width,height:900},locale:locale === 'ar' ? 'ar-EG' : 'en-GB'});
       const page = await context.newPage();
       page.setDefaultTimeout(20000);
@@ -56,6 +65,7 @@ async function isolated(browser, options = {}) {
           await continueButton().click();
           const reserve = page.getByRole('button',{name:ar?/^(احجزوا وواصلوا إلى الدفع|احجزوا)$/:/^(Reserve & Continue to Payment|Reserve)$/}).filter({visible:true}).first();
           await reserve.waitFor();
+          await verifyFixtureProxy();
           await reserve.click();
           await page.waitForURL('**/booking/FIXTURE-1',{timeout:30000});
           const state = await counts();
@@ -63,7 +73,7 @@ async function isolated(browser, options = {}) {
           assert.deepEqual(state.lastCreate,{product_type:'observatory',visit_date:date,guests:2,guest_name:'Fixture Guest',guest_email:'fixture@example.invalid',guest_phone:'01000000000'});
           await page.getByText(ar?'مرصد تجريبي':'Fixture Observatory',{exact:true}).first().waitFor();
           // HTTP fixture credentials are deliberately untrusted for QR.
-          assert.equal(await page.getByRole('article',{name:ar?'عرض التذكرة':'View Ticket'}).count(),0);
+          assert.equal(await page.locator('article[aria-label="'+(ar?'عرض التذكرة':'View Ticket')+'"]').count(),0);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+2),'status horizontal overflow');
         }
         await page.screenshot({path:'artifacts/observatory-browser/'+tag+'.png',fullPage:true,animations:'disabled'});
