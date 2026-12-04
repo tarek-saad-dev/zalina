@@ -37,12 +37,13 @@ export function StepDayUseDateGuests({
 }: StepDayUseDateGuestsProps) {
   const t = useTranslations("bookNow");
   const locale = useBookingLocale();
+  const copy = state.productType === "observatory" ? "observatoryDateGuests" : "dayUseDateGuests";
   const emDash = t("summary.emDash");
 
   if (settingsStatus === "loading" || settingsStatus === "idle") {
     return (
       <div aria-busy="true" aria-live="polite">
-        <StepHeading t={t} />
+        <StepHeading t={t} copy={copy} />
         <div
           style={{
             borderRadius: "14px",
@@ -53,7 +54,7 @@ export function StepDayUseDateGuests({
             fontSize: "14px",
           }}
         >
-          {t("dayUseDateGuests.loading")}
+          {t(`${copy}.loading`)}
         </div>
       </div>
     );
@@ -62,7 +63,7 @@ export function StepDayUseDateGuests({
   if (settingsStatus === "error") {
     return (
       <div>
-        <StepHeading t={t} />
+        <StepHeading t={t} copy={copy} />
         <div
           role="alert"
           style={{
@@ -73,14 +74,14 @@ export function StepDayUseDateGuests({
           }}
         >
           <p style={{ color: TEXT_PRIMARY, marginBottom: "10px" }}>
-            {settingsError ?? t("dayUseDateGuests.errorFallback")}
+            {settingsError ?? t(`${copy}.errorFallback`)}
           </p>
           <button
             type="button"
             onClick={onReloadSettings}
             style={ghostButtonStyle}
           >
-            {t("dayUseDateGuests.tryAgain")}
+            {t(`${copy}.tryAgain`)}
           </button>
         </div>
       </div>
@@ -90,7 +91,7 @@ export function StepDayUseDateGuests({
   if (!settings || !settings.is_active) {
     return (
       <div>
-        <StepHeading t={t} />
+        <StepHeading t={t} copy={copy} />
         <div
           role="status"
           style={{
@@ -108,7 +109,7 @@ export function StepDayUseDateGuests({
               marginBottom: "10px",
             }}
           >
-            {t("dayUseDateGuests.unavailableTitle")}
+            {t(`${copy}.unavailableTitle`)}
           </p>
           <p
             style={{
@@ -119,7 +120,7 @@ export function StepDayUseDateGuests({
             }}
           >
             {settings?.booking_notice?.trim() ||
-              t("dayUseDateGuests.unavailableFallback")}
+              t(`${copy}.unavailableFallback`)}
           </p>
         </div>
       </div>
@@ -133,7 +134,7 @@ export function StepDayUseDateGuests({
 
   return (
     <div>
-      <StepHeading t={t} />
+      <StepHeading t={t} copy={copy} />
       <p
         style={{
           fontFamily: "var(--font-body)",
@@ -144,7 +145,7 @@ export function StepDayUseDateGuests({
           lineHeight: 1.7,
         }}
       >
-        {t("dayUseDateGuests.subtitle")}
+        {t(`${copy}.subtitle`)}
       </p>
 
       {settings?.booking_notice?.trim() && (
@@ -174,7 +175,7 @@ export function StepDayUseDateGuests({
         />
         <div className="grid gap-4 content-start">
           <GuestSelector
-            label={t("dayUseDateGuests.guests")}
+            label={t(`${copy}.guests`)}
             value={state.dayUse.guests}
             onChange={onSetDayUseGuests}
             min={1}
@@ -189,7 +190,7 @@ export function StepDayUseDateGuests({
             }}
           >
             <PriceRow
-              label={t("dayUseDateGuests.pricePerGuest")}
+              label={t(`${copy}.pricePerGuest`)}
               value={
                 pricePerGuest != null
                   ? formatMoneyAmount(pricePerGuest, currency, locale)
@@ -197,11 +198,11 @@ export function StepDayUseDateGuests({
               }
             />
             <PriceRow
-              label={t("dayUseDateGuests.guests")}
+              label={t(`${copy}.guests`)}
               value={String(state.dayUse.guests)}
             />
             <PriceRow
-              label={t("dayUseDateGuests.estimatedTotal")}
+              label={t(`${copy}.estimatedTotal`)}
               value={
                 estimate != null
                   ? formatMoneyAmount(estimate, currency, locale)
@@ -217,7 +218,7 @@ export function StepDayUseDateGuests({
                 letterSpacing: "0.04em",
               }}
             >
-              {t("dayUseDateGuests.estimateNote")}
+              {t(`${copy}.estimateNote`)}
             </p>
           </div>
         </div>
@@ -228,8 +229,10 @@ export function StepDayUseDateGuests({
 
 function StepHeading({
   t,
+  copy,
 }: {
   t: ReturnType<typeof useTranslations<"bookNow">>;
+  copy: "dayUseDateGuests" | "observatoryDateGuests";
 }) {
   return (
     <>
@@ -244,7 +247,7 @@ function StepHeading({
           marginBottom: "10px",
         }}
       >
-        {t("dayUseDateGuests.eyebrow")}
+        {t(`${copy}.eyebrow`)}
       </p>
       <h2
         style={{
@@ -255,7 +258,7 @@ function StepHeading({
           marginBottom: "12px",
         }}
       >
-        {t("dayUseDateGuests.title")}
+        {t(`${copy}.title`)}
       </h2>
     </>
   );

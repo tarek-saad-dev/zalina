@@ -237,8 +237,8 @@ export function StepProduct({
           );
         })}
       </div>
-      {observatoryStatus === "loading" && <p role="status">{t("dayUseDateGuests.loading")}</p>}
-      {observatoryStatus === "error" && <button type="button" onClick={onReloadObservatory}>{t("dayUseDateGuests.tryAgain")}</button>}
+      {observatoryStatus === "loading" && <p role="status">{t("observatoryDateGuests.loading")}</p>}
+      {observatoryStatus === "error" && <button type="button" onClick={onReloadObservatory}>{t("observatoryDateGuests.tryAgain")}</button>}
       <p className="mx-auto mt-7 max-w-xl text-center text-xs leading-6" style={{ color: "rgba(249,243,232,0.52)" }}>
         {t("products.availabilityNote")}
       </p>

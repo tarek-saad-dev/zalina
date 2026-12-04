@@ -36,6 +36,9 @@ async function isolated(browser, options = {}) {
           await card.click();
           const dates = page.locator('button[aria-label^="20"]:not([disabled])');
           await dates.first().waitFor();
+          await page.getByText(ar?'المرصد — التاريخ والضيوف':'Observatory — Date & Guests',{exact:true}).waitFor();
+          assert.equal(await page.getByText(ar?'استخدام يومي — التاريخ والضيوف':'Day Use — Date & Guests',{exact:true}).count(),0);
+          assert.equal(await page.getByRole('button',{name:ar?/^إنقاص /:/^Decrease /}).first().isDisabled(),true);
           const date = await dates.first().getAttribute('aria-label');
           const continueButton = () => page.getByRole('button',{name:ar?'متابعة':'Continue',exact:true}).filter({visible:true}).first();
           assert.equal(await continueButton().isDisabled(),true);
@@ -51,7 +54,7 @@ async function isolated(browser, options = {}) {
           assert.equal(await continueButton().isDisabled(),true);
           await page.locator('#guest-email').fill('fixture@example.invalid');
           await continueButton().click();
-          const reserve = page.getByRole('button',{name:ar?'احجزوا وواصلوا إلى الدفع':'Reserve & Continue to Payment',exact:true}).filter({visible:true}).first();
+          const reserve = page.getByRole('button',{name:ar?/^(احجزوا وواصلوا إلى الدفع|احجزوا)$/:/^(Reserve & Continue to Payment|Reserve)$/}).filter({visible:true}).first();
           await reserve.waitFor();
           await reserve.click();
           await page.waitForURL('**/booking/FIXTURE-1',{timeout:30000});
