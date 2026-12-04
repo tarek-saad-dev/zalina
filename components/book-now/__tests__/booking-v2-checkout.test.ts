@@ -626,7 +626,7 @@ describe("Observatory create safeguards", () => {
     vi.stubGlobal("navigator", { locks: { request: async (_name: string, _options: unknown, callback: (lock: object) => unknown) => callback({}) } });
     const runner = new BookingCheckoutRunner({ createObservatory: async () => { throw new ApiError("rejected", status); } });
     await runner.create({ ...dayUseReady(), productType: "observatory" }, TYPES);
-    expect(values.get("zalina.observatory.create.pending")).toBe("1");
+    expect(JSON.parse(values.get("zalina.observatory.create.pending")!)).toEqual({ version: 2, attemptId: expect.any(String) });
   });
 });
 

@@ -392,11 +392,15 @@ export class BookingCheckoutRunner {
     // Persist before sending: a reload or interrupted response must not permit a second POST.
     const observatory = prepared.product === "observatory";
     const key = OBSERVATORY_MARKER;
+    let attemptMarker: string | null = null;
     if (observatory) {
       try {
         const storage = window.localStorage;
         if (storage.getItem(key)) throw new Error("Unresolved create");
-        storage.setItem(key, "1");
+        // A fresh durable identity prevents stale support confirmations from clearing a later attempt.
+        attemptMarker = JSON.stringify({ version: 2, attemptId: crypto.randomUUID() });
+        storage.setItem(key, attemptMarker);
+        if (storage.getItem(key) !== attemptMarker) throw new Error("Observatory marker was not saved");
       } catch {
         this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
         return null;
@@ -438,7 +442,7 @@ export class BookingCheckoutRunner {
       }
       if (observatory) {
         // Record the known identity even if session storage is unavailable.
-        if (window.localStorage.getItem(key) !== "1") throw new Error("Observatory marker changed");
+        if (!attemptMarker || window.localStorage.getItem(key) !== attemptMarker) throw new Error("Observatory marker changed");
         window.localStorage.setItem(key, JSON.stringify({ version: 1, reference: booking.booking_reference, code: booking.booking_code }));
       }
       persist(booking);
