@@ -16,6 +16,7 @@ import { useBookingCheckout } from "./useBookingCheckout";
 import { parseMoney } from "./bookingMedia";
 import { isBusyCheckoutPhase } from "./checkoutTypes";
 import { useTicketAddOns } from "./useTicketAddOns";
+import { readObservatoryMarker, OBSERVATORY_LOCK, OBSERVATORY_MARKER } from "./observatoryRecovery";
 import { productsForTicketChoice } from "./ticketProducts";
 
 interface BookNowPageProps {
@@ -241,16 +242,23 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   const [quoteChange, setQuoteChange] = useState<{ oldPrice: string; oldCurrency: string; newPrice: string; newCurrency: string } | null>(null);
   const [supportConfirmed, setSupportConfirmed] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [knownMarker, setKnownMarker] = useState<ReturnType<typeof readObservatoryMarker>>(null);
+  useEffect(() => { if (state.productType === "observatory") setKnownMarker(readObservatoryMarker()); }, [state.productType, checkout.error]);
   const resolvePending = async () => {
-    if (!supportConfirmed || !navigator.locks?.request) return;
-    await navigator.locks.request("zalina.observatory.create", { ifAvailable: true }, (lock) => {
-      if (!lock) return;
+    if (!supportConfirmed) return;
+    const fail = () => setRecoveryMessage(locale === "ar" ? "تعذر إلغاء الحظر. يرجى التواصل مع الدعم." : "The block could not be cleared. Please contact support.");
+    if (!navigator.locks?.request) { fail(); return; }
+    try {
+    await navigator.locks.request(OBSERVATORY_LOCK, { ifAvailable: true }, (lock) => {
+      if (!lock) { fail(); return; }
       try {
-        window.localStorage.removeItem("zalina.observatory.create.pending");
+        window.localStorage.removeItem(OBSERVATORY_MARKER);
+        setKnownMarker(null);
         setRecoveryMessage(locale === "ar" ? "تم إلغاء الحظر. تحقق من تفاصيل الحجز قبل المتابعة." : "The block has been cleared. Check your booking details before continuing.");
         setSupportConfirmed(false);
       } catch { setRecoveryMessage(locale === "ar" ? "تعذر إلغاء الحظر." : "The block could not be cleared."); }
     });
+    } catch { fail(); }
   };
   const handleCheckoutCta = async () => {
     if (checkingObservatory.current || isBusy) return;
@@ -367,8 +375,9 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                     <button type="button" disabled={interactionBusy} onClick={() => setQuoteChange(null)}>{locale === "ar" ? "أوافق على السعر الجديد" : "I accept the new price"}</button>
                   </div>
                 )}
-                {state.productType === "observatory" && checkout.error && (
+                {state.productType === "observatory" && (checkout.error || knownMarker) && (
                   <div>
+                    {knownMarker && <p>{locale === "ar" ? "مرجع الحجز ورمزه:" : "Booking reference and code:"} {knownMarker.reference} / {knownMarker.code} {" "}<a href={`/${locale}/booking/${encodeURIComponent(knownMarker.reference)}`}>{locale === "ar" ? "تحقق من حالة الحجز" : "Check booking status"}</a></p>}
                     {checkout.booking && <p>{locale === "ar" ? "مرجع الحجز ورمزه:" : "Booking reference and code:"} {checkout.booking.booking_reference} / {checkout.booking.booking_code}</p>}
                     <label><input type="checkbox" checked={supportConfirmed} onChange={(e) => setSupportConfirmed(e.target.checked)} /> {locale === "ar" ? "تواصلت مع الدعم وأكد لي أن إنشاء حجز جديد آمن بعد التحقق من المحاولة السابقة." : "I contacted support and they confirmed it is safe to make a new booking after checking the previous attempt."}</label>
                     <button type="button" disabled={!supportConfirmed || interactionBusy} onClick={() => void resolvePending()}>{locale === "ar" ? "إلغاء الحظر بعد تأكيد الدعم" : "Clear block after support confirmation"}</button>

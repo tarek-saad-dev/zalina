@@ -124,7 +124,7 @@ export function useBookingCheckout({
 
   const markExpiredIfNeeded = useCallback(
     (booking: ApiBooking | null) => {
-      if (!booking) return false;
+      if (!booking || (runnerRef.current && isBusyCheckoutPhase(runnerRef.current.state.phase))) return false;
       const expiry = pickExpiryTimestamp({
         payment_expires_at: booking.payment_expires_at,
         hold_expires_at: booking.hold_expires_at,
@@ -171,10 +171,11 @@ export function useBookingCheckout({
   }, [checkout.booking, checkout.phase, markExpiredIfNeeded]);
 
   const startNewReservation = useCallback(() => {
-    if (runnerRef.current?.state.booking?.product_type !== "observatory") clearPendingPaymentBooking();
-    runnerRef.current?.reset();
+    const runner = runnerRef.current;
+    if (!runner || !runner.reset()) return;
+    if (checkout.booking?.product_type !== "observatory") clearPendingPaymentBooking();
     setCheckout(createInitialCheckoutState());
-  }, []);
+  }, [checkout.booking]);
 
   const reserveAndPay = useCallback(async () => {
     const runner = runnerRef.current;

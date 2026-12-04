@@ -90,7 +90,7 @@ export function StepReviewV2({
 
   const busy = isBusyCheckoutPhase(checkout.phase);
   const expired =
-    checkout.phase === "expired" || (booking != null && countdown.isExpired);
+    checkout.phase === "expired" || (!busy && booking != null && countdown.isExpired);
   const alreadyPaid = checkout.phase === "already_paid";
   const hasHold = booking != null && !expired && !alreadyPaid;
 

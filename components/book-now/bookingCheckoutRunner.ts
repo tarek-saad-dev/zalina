@@ -311,12 +311,14 @@ export class BookingCheckoutRunner {
   }
 
   reset() {
+    if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return false;
     this.state = createInitialCheckoutState();
     this.inFlight = false;
     this.createCount = 0;
     this.payCount = 0;
     this.lastPayReference = null;
     this.lastPayBody = null;
+    return true;
   }
 
   setPhase(phase: CheckoutPhase) {
@@ -345,13 +347,18 @@ export class BookingCheckoutRunner {
         this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
         return null;
       }
-      return navigator.locks.request(OBSERVATORY_LOCK, { ifAvailable: true }, async (lock) => {
+      try {
+      return await navigator.locks.request(OBSERVATORY_LOCK, { ifAvailable: true }, async (lock) => {
         if (!lock) {
           this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
           return null;
         }
         return this.create(wizard, accommodationTypes, dayUsePricePerGuest, locale, true);
       });
+      } catch {
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+        return null;
+      }
     }
     if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return null;
     if (this.state.booking) return this.state.booking;

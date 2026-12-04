@@ -629,3 +629,28 @@ describe("Observatory create safeguards", () => {
     expect(values.get("zalina.observatory.create.pending")).toBe("1");
   });
 });
+
+describe('in-flight checkout safeguards', () => {
+  it('does not reset while payment is unresolved', async () => {
+    let finish!: (value: any) => void;
+    const navigate = vi.fn();
+    const runner = new BookingCheckoutRunner({ pay: () => new Promise(resolve => { finish = resolve; }), resolveGateway: () => 'mock', persist: () => {}, navigate });
+    const booking = sampleBooking();
+    const pending = runner.pay(booking);
+    runner.reset();
+    expect(runner.state.phase).toBe('initiating_payment');
+    finish({ payment_url: 'https://accept.paymob.com/pay' });
+    await pending;
+    expect(runner.state.phase).not.toBe('idle');
+  });
+  it.each(['reject', 'throw', 'busy'])('handles %s lock acquisition without posting', async mode => {
+    const createObservatory = vi.fn();
+    const request = mode === 'throw' ? () => { throw Error('lock'); } : mode === 'reject' ? () => Promise.reject(Error('lock')) : async (_: any, __: any, cb: any) => cb(null);
+    vi.stubGlobal('navigator', { locks: { request } });
+    const runner = new BookingCheckoutRunner({ createObservatory });
+    await expect(runner.create({ ...dayUseReady(), productType: 'observatory' }, TYPES)).resolves.toBeNull();
+    expect(runner.state.phase).toBe('error');
+    expect(createObservatory).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});

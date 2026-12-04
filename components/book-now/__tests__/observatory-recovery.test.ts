@@ -56,3 +56,15 @@ describe("Observatory terminal release safeguards", () => {
     expect(removeItem).not.toHaveBeenCalled();
   });
 });
+
+it('reads only a minimal known marker and handles inaccessible storage', async () => {
+  const { readObservatoryMarker } = await import('../observatoryRecovery');
+  vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify({ version: 1, reference: 'ref', code: 'code' }) } });
+  expect(readObservatoryMarker()).toEqual({ version: 1, reference: 'ref', code: 'code' });
+  vi.stubGlobal('window', { localStorage: { getItem: () => '1' } });
+  expect(readObservatoryMarker()).toBeNull();
+  vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify({ version: 1, reference: 'ref', code: 'code', extra: 'private' }) } });
+  expect(readObservatoryMarker()).toBeNull();
+  vi.stubGlobal('window', { localStorage: { getItem: () => { throw Error('unavailable'); } } });
+  expect(readObservatoryMarker()).toBeNull();
+});
