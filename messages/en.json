@@ -769,7 +769,7 @@
       },
       "observatory": {
         "title": "Observatory Experience",
-        "description": "Day Use access included, with a dedicated Observatory experience. Full inclusions are provided with the selected package.",
+        "description": "A dedicated single-day visit to the Zalina Observatory.",
         "tag": "SIGNATURE EXPERIENCE"
       },
       "collection": "The Zalina Collection",
@@ -794,6 +794,20 @@
       "observatoryTitle": "Choose Observatory Experience",
       "observatorySubtitle": "Every Observatory ticket includes Day Use. Select the live package and see its included features.",
       "observatoryEmpty": "Observatory booking is being prepared. Check back when packages become available."
+    },
+    "observatoryDateGuests": {
+      "eyebrow": "Observatory — Date & Guests",
+      "title": "When will you visit?",
+      "subtitle": "Choose your Observatory visit date and number of guests. Pricing follows the current Observatory settings.",
+      "loading": "Loading Observatory settings…",
+      "errorFallback": "Observatory settings could not be loaded.",
+      "tryAgain": "Try again",
+      "unavailableTitle": "Observatory is currently unavailable",
+      "unavailableFallback": "Please choose another experience, or return when Observatory bookings reopen.",
+      "pricePerGuest": "Price per guest",
+      "guests": "Guests",
+      "estimatedTotal": "Estimated total",
+      "estimateNote": "Estimate only — final total is confirmed when the booking is created."
     },
     "dayUseDateGuests": {
       "eyebrow": "Day Use — Date & Guests",
@@ -970,6 +984,7 @@
       "rateLimit": "Too many requests. Please wait a moment before trying again.",
       "createFailed": "Unable to create your reservation.",
       "createNetwork": "We could not confirm whether your reservation was created. Please wait a moment, then check carefully before trying again — do not submit repeatedly.",
+      "observatoryCreateNetwork": "We could not confirm whether your reservation was created. Please contact support to check before making another reservation.",
       "createRetry": "Unable to create your reservation. Please try again.",
       "incomplete": "Please complete all booking details before continuing.",
       "securing": "Securing your reservation…",

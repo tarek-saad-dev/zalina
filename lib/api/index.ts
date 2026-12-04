@@ -29,6 +29,7 @@ export {
 
 export {
   createDayUseBooking,
+  createObservatoryBooking,
   createBubbleStayBooking,
   createDayUseBookingFromFields,
   createBubbleStayManualBooking,

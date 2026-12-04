@@ -3,14 +3,17 @@ import type {
   CreateBubbleStayRandomPayload,
   CreateDayUseBookingPayload,
 } from "@/lib/api";
+import type { CreateObservatoryBookingPayload } from "@/lib/api/observatory";
 import type { AccommodationTypeMeta, BookingState } from "./types";
 import {
   getBubbleStayBookingInput,
+  getObservatoryBookingInput,
   getDayUseBookingInput,
   isBookingInputReady,
 } from "./bookingSelectors";
 
 export type PreparedBookingPayload =
+  | { product: "observatory"; payload: CreateObservatoryBookingPayload }
   | { product: "day_use"; payload: CreateDayUseBookingPayload }
   | {
       product: "bubble_stay";
@@ -26,6 +29,11 @@ export function prepareBookingPayload(
   accommodationTypes: AccommodationTypeMeta[]
 ): PreparedBookingPayload | null {
   if (!isBookingInputReady(state, accommodationTypes)) return null;
+
+  if (state.productType === "observatory") {
+    const payload = getObservatoryBookingInput(state);
+    return payload ? { product: "observatory", payload } : null;
+  }
 
   if (state.productType === "day_use") {
     const payload = getDayUseBookingInput(state);

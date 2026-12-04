@@ -20,33 +20,11 @@ describe("new ticket options, V2-compatible", () => {
     expect(productsForTicketChoice([day],"observatory_experience")).toEqual([]);
     expect(observatoryIsBookable([day])).toBe(false);
   });
-  it("does not double-charge Day Use when an Observatory package exists", () => {
-    const products=[normalizeDayUseProduct(original),normalizeDayUseProduct(obs)];
-    expect(productsForTicketChoice(products,"day_use").map((p)=>p.id)).toEqual([7]);
-    expect(productsForTicketChoice(products,"observatory_experience").map((p)=>p.id)).toEqual([8]);
-    expect(observatoryIsBookable(products)).toBe(true);
-  });
-  it("does not expose invalid Observatory options when another valid one enables the card", () => {
-    const valid=normalizeDayUseProduct(obs);
-    const invalidPrice={...valid,id:9,price_per_guest:"NaN"};
-    const blankCurrency={...valid,id:10,currency:" "};
-    const emptyPrice={...valid,id:11,price_per_guest:""};
-    const negativePrice={...valid,id:12,price_per_guest:"-1"};
-    const disabled={...valid,id:13,is_active:false};
-    const invalidId={...valid,id:-1};
-    const catalog=[valid,invalidPrice,blankCurrency,emptyPrice,negativePrice,disabled,invalidId];
-    expect(observatoryIsBookable(catalog)).toBe(true);
-    expect(productsForTicketChoice(catalog,"observatory_experience").map((p)=>p.id)).toEqual([8]);
-    expect(observatoryIsBookable(catalog.slice(1))).toBe(false);
-  });
-  it("requires explicit is_active true on Observatory rows without changing old Day Use defaults", () => {
-    expect(normalizeDayUseProduct({...original,is_active:undefined}).is_active).toBe(true);
-    for (const flag of [undefined, null, false, "true", 1]) {
-      const candidate=normalizeDayUseProduct({...obs,is_active:flag as boolean | undefined});
-      expect(candidate.is_active).toBe(false);
-      expect(observatoryIsBookable([candidate])).toBe(false);
-    }
-    expect(observatoryIsBookable([normalizeDayUseProduct(obs)])).toBe(true);
+  it("never exposes legacy Observatory rows as new bookings", () => {
+    const products = [normalizeDayUseProduct(original), normalizeDayUseProduct(obs)];
+    expect(productsForTicketChoice(products, "day_use").map((p) => p.id)).toEqual([7]);
+    expect(productsForTicketChoice(products, "observatory_experience")).toEqual([]);
+    expect(observatoryIsBookable(products)).toBe(false);
   });
   it("fails closed on unsupported / non-bookable Lantern catalog", () => {
     const lantern={id:21,code:"lantern",name_en:"Lantern",name_ar:"فانوس",price_per_guest:"25",currency:"EGP",is_active:true,checkout_enabled:true,supported_tickets:["day_use","observatory_experience"]};
@@ -67,8 +45,6 @@ describe("new ticket options, V2-compatible", () => {
     state.dayUse={productId:8,visitDate:"2099-12-12",guests:4};
     state.guest={name:"Guest",email:"g@example.com",phone:"2012345678"};
     const payload=getDayUseBookingInput(state);
-    expect(payload?.day_use_product_id).toBe(8);
-    expect(payload?.ticket_add_ons).toEqual([{id:21,quantity:4}]);
-    expect(payload).not.toHaveProperty("add_ons");
+    expect(payload).toBeNull();
   });
 });

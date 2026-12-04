@@ -1,3 +1,4 @@
+import { buildObservatoryBookingPayload } from "@/lib/api/observatory";
 import type {
   CreateBubbleStayManualPayload,
   CreateBubbleStayRandomPayload,
@@ -48,7 +49,7 @@ export function selectEstimatedTotal(
   accommodationTypes: AccommodationTypeMeta[],
   dayUsePricePerGuest?: number | null
 ): number | null {
-  if (state.productType === "day_use") {
+  if (state.productType === "day_use" || state.productType === "observatory") {
     if (
       dayUsePricePerGuest == null ||
       !Number.isFinite(dayUsePricePerGuest) ||
@@ -81,7 +82,7 @@ export function selectEstimatedTotal(
 export function getDayUseBookingInput(
   state: BookingState
 ): CreateDayUseBookingPayload | null {
-  if (state.productType !== "day_use") return null;
+  if (state.productType !== "day_use" || state.ticketChoice === "observatory_experience") return null;
   if (state.dayUse.productId == null) return null;
   if (!state.dayUse.visitDate) return null;
   if (state.dayUse.guests < 1) return null;
@@ -168,4 +169,13 @@ export function isBookingInputReady(
   accommodationTypes: AccommodationTypeMeta[]
 ): boolean {
   return validateFullBookingReadiness(state, accommodationTypes).length === 0;
+}
+
+export function getObservatoryBookingInput(state: BookingState) {
+  if (state.productType !== "observatory" || !state.dayUse.visitDate) return null;
+  return buildObservatoryBookingPayload({
+    visit_date: state.dayUse.visitDate, guests: state.dayUse.guests,
+    guest_name: state.guest.name.trim(), guest_email: state.guest.email.trim(),
+    guest_phone: state.guest.phone.replace(/\s+/g, " ").trim(),
+  });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { dayUseProductToSettings } from "@/lib/api";
 import { useBookingState, type BookingCatalog } from "./useBookingState";
@@ -9,21 +9,27 @@ import { BookingSummary } from "./BookingSummary";
 import { MobileBookingBar } from "./MobileBookingBar";
 import { StepShell } from "./StepShell";
 import { useBookingLocale } from "./useBookingLocale";
+import { useObservatoryProduct } from "./useObservatoryProduct";
 import { useDayUseSettings } from "./useDayUseSettings";
 import { useAvailabilityCache } from "./useAvailabilityCache";
 import { useBookingCheckout } from "./useBookingCheckout";
 import { parseMoney } from "./bookingMedia";
 import { isBusyCheckoutPhase } from "./checkoutTypes";
 import { useTicketAddOns } from "./useTicketAddOns";
+import { readObservatoryMarker, readObservatoryResetSnapshot, clearObservatoryMarkerAfterSupport } from "./observatoryRecovery";
 import { productsForTicketChoice } from "./ticketProducts";
 
 interface BookNowPageProps {
   catalog: BookingCatalog;
+  observatorySalesEnabled?: boolean;
 }
 
-export function BookNowPage({ catalog }: BookNowPageProps) {
+export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNowPageProps) {
   const t = useTranslations("bookNow");
   const locale = useBookingLocale();
+  const observatoryQuery = useObservatoryProduct(locale);
+  const observatory = observatoryQuery.product;
+  const observatoryAvailable = observatorySalesEnabled && observatoryQuery.status === "ready" && observatory != null;
   const dayUseQuery = useDayUseSettings({
     enabled: true,
     locale,
@@ -56,6 +62,8 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
     markBookingCreated,
     canProceed,
   } = useBookingState(catalog, {
+    observatoryPricePerGuest: parseMoney(observatory?.price_per_guest),
+    observatoryAvailable,
     dayUseProducts: dayUseQuery.products,
     dayUseProductsStatus: dayUseQuery.status,
   });
@@ -72,9 +80,9 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
     );
   }, [eligibleDayUseProducts, state.dayUse.productId]);
 
-  const dayUseSettings = selectedDayUseProduct
-    ? dayUseProductToSettings(selectedDayUseProduct)
-    : null;
+  const dayUseSettings = state.productType === "observatory" && observatory
+    ? { price_per_guest: observatory.price_per_guest, currency: observatory.currency, is_active: true, booking_notice: null }
+    : selectedDayUseProduct ? dayUseProductToSettings(selectedDayUseProduct) : null;
   const dayUsePrice = parseMoney(selectedDayUseProduct?.price_per_guest);
   const currentTicket = state.ticketChoice === "observatory_experience" ? "observatory_experience" :
     state.ticketChoice === "cabin_stay" ? "cabin_stay" : "day_use";
@@ -87,9 +95,12 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
   const productSelectionValid = state.productType !== "day_use" ||
     state.dayUse.productId == null || selectedDayUseProduct != null;
 
+  const operationLocked = useRef(false);
+  const checkingObservatory = useRef(false);
+
   // Never submit an add-on that has disappeared, changed currency, or is not checkout-ready.
   useEffect(() => {
-    if (state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && !lanternSelected) {
+    if (!operationLocked.current && state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && !lanternSelected) {
       setLanternAddOnId(null);
     }
   }, [state.lanternAddOnId, ticketAddOnQuery.status, lanternSelected, setLanternAddOnId]);
@@ -145,10 +156,12 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
   } = useBookingCheckout({
     state,
     accommodationTypes,
-    dayUsePricePerGuest: dayUsePrice == null ? null : dayUsePrice + lanternPrice,
+    dayUsePricePerGuest: state.productType === "observatory" ? parseMoney(observatory?.price_per_guest) : dayUsePrice == null ? null : dayUsePrice + lanternPrice,
     locale,
     onBubbleConflict: handleBubbleConflict,
   });
+
+  operationLocked.current = isBusy || operationLocked.current && checkingObservatory.current;
 
   // Sync reference into wizard state for Phase 5 recovery surfaces
   const lastSyncedRef = useRef<string | null>(null);
@@ -191,14 +204,14 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
 
   // Ticket cards are the action; don't require a second Continue click.
   const handleChooseTicket = (choice: Parameters<typeof setTicketChoice>[0]) => {
-    if (hasActiveHold || isBusy) return;
+    if (hasActiveHold || isBusy || checkingObservatory.current) return;
     setTicketChoice(choice);
     nextStep();
     scrollToBookingTop();
   };
 
   const handleNext = () => {
-    if (hasActiveHold || !productSelectionValid) return;
+    if (hasActiveHold || isBusy || checkingObservatory.current || !productSelectionValid) return;
     if (proceed) {
       nextStep();
       scrollToBookingTop();
@@ -206,7 +219,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
   };
 
   const handleBack = () => {
-    if (isBusyCheckoutPhase(checkout.phase)) return;
+    if (isBusyCheckoutPhase(checkout.phase) || checkingObservatory.current) return;
     if (hasActiveHold) {
       // Editing after hold requires deliberate restart
       return;
@@ -221,16 +234,63 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
     jumpToStepId("bubbles");
   };
 
-  const handleCheckoutCta = () => {
+
+  const [checkingPrice, setCheckingPrice] = useState(false);
+  const interactionBusy = isBusy || checkingPrice;
+  const latestState = useRef(state);
+  latestState.current = state;
+  const [quoteChange, setQuoteChange] = useState<{ oldPrice: string; oldCurrency: string; newPrice: string; newCurrency: string } | null>(null);
+  const [supportConfirmed, setSupportConfirmed] = useState(false);
+  const supportSnapshot = useRef<string | null>(null);
+  const resolvingSupport = useRef(false);
+  const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [knownMarker, setKnownMarker] = useState<ReturnType<typeof readObservatoryMarker>>(null);
+  useEffect(() => { if (state.productType === "observatory") setKnownMarker(readObservatoryMarker()); }, [state.productType, checkout.error]);
+  const resolvePending = async () => {
+    if (!supportConfirmed || interactionBusy || resolvingSupport.current) return;
+    resolvingSupport.current = true;
+    try {
+      const cleared = await clearObservatoryMarkerAfterSupport(supportSnapshot.current);
+      setKnownMarker(readObservatoryMarker());
+      setRecoveryMessage(cleared
+        ? (locale === "ar" ? "تم إلغاء الحظر. تحقق من تفاصيل الحجز قبل المتابعة." : "The block has been cleared. Check your booking details before continuing.")
+        : (locale === "ar" ? "تعذر إلغاء الحظر. يرجى التواصل مع الدعم." : "The block could not be cleared. Please contact support."));
+    } finally {
+      resolvingSupport.current = false;
+      supportSnapshot.current = null;
+      setSupportConfirmed(false);
+    }
+  };
+  const handleCheckoutCta = async () => {
+    if (checkingObservatory.current || isBusy) return;
+    if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
       void retryPayment();
       return;
     }
+    if (!checkout.booking && state.productType === "observatory") {
+      if (checkingObservatory.current) return;
+      checkingObservatory.current = true;
+      operationLocked.current = true;
+      setCheckingPrice(true);
+      const intent = state;
+      try {
+        const fresh = await observatoryQuery.reload();
+        if (latestState.current !== intent || !fresh || !observatory || fresh.id !== observatory.id) return;
+        if (fresh.price_per_guest !== observatory.price_per_guest || fresh.currency !== observatory.currency) {
+          setQuoteChange({ oldPrice: observatory.price_per_guest, oldCurrency: observatory.currency, newPrice: fresh.price_per_guest, newCurrency: fresh.currency });
+          return;
+        }
+        if (quoteChange) return;
+        await reserveAndPay();
+      } finally { checkingObservatory.current = false; operationLocked.current = false; setCheckingPrice(false); }
+      return;
+    }
     void reserveAndPay();
   };
 
-  const summaryCTALabel = isBusy
+  const summaryCTALabel = interactionBusy
     ? checkout.phase === "creating"
       ? t("cta.securing")
       : checkout.phase === "initiating_payment" ||
@@ -245,7 +305,8 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
 
   const lastStepCanProceed =
     isLastStep &&
-    canSubmit &&
+    canSubmit && !interactionBusy &&
+    (state.productType !== "observatory" || observatoryAvailable || checkout.booking != null) &&
     productSelectionValid &&
     (state.lanternAddOnId == null || lanternSelected) &&
     checkout.phase !== "expired" &&
@@ -265,7 +326,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
           steps={activeSteps}
           currentStepIndex={state.currentStepIndex}
           onStepClick={(index) => {
-            if (hasActiveHold || isBusy) return;
+            if (hasActiveHold || interactionBusy || checkingObservatory.current) return;
             goToStep(index);
             scrollToBookingTop();
           }}
@@ -309,6 +370,22 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
                     {t("holdBanner")}
                   </p>
                 )}
+                {state.productType === "observatory" && quoteChange && (
+                  <div role="alert">
+                    <p>{locale === "ar" ? "تغير سعر الفرد:" : "The price per guest changed:"} {quoteChange.oldPrice} {quoteChange.oldCurrency} → {quoteChange.newPrice} {quoteChange.newCurrency}</p>
+                    <button type="button" disabled={interactionBusy} onClick={() => setQuoteChange(null)}>{locale === "ar" ? "أوافق على السعر الجديد" : "I accept the new price"}</button>
+                  </div>
+                )}
+                {state.productType === "observatory" && (checkout.error || knownMarker) && (
+                  <div>
+                    {knownMarker && <p>{locale === "ar" ? "مرجع الحجز ورمزه:" : "Booking reference and code:"} {knownMarker.reference} / {knownMarker.code} {" "}<a href={`/${locale}/booking/${encodeURIComponent(knownMarker.reference)}`}>{locale === "ar" ? "تحقق من حالة الحجز" : "Check booking status"}</a></p>}
+                    {checkout.booking && <p>{locale === "ar" ? "مرجع الحجز ورمزه:" : "Booking reference and code:"} {checkout.booking.booking_reference} / {checkout.booking.booking_code}</p>}
+                    <label><input type="checkbox" checked={supportConfirmed} disabled={interactionBusy} onChange={(e) => { supportSnapshot.current = e.target.checked ? readObservatoryResetSnapshot() : null; setSupportConfirmed(e.target.checked && supportSnapshot.current !== null); }} /> {locale === "ar" ? "تواصلت مع الدعم وأكد لي أن إنشاء حجز جديد آمن بعد التحقق من المحاولة السابقة." : "I contacted support and they confirmed it is safe to make a new booking after checking the previous attempt."}</label>
+                    <button type="button" disabled={!supportConfirmed || interactionBusy} onClick={() => void resolvePending()}>{locale === "ar" ? "إلغاء الحظر بعد تأكيد الدعم" : "Clear block after support confirmation"}</button>
+                    <p role="status">{recoveryMessage}</p>
+                  </div>
+                )}
+                <fieldset disabled={interactionBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
                 <StepShell
                   state={state}
                   currentStep={currentStep}
@@ -320,19 +397,23 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
                   estimatedTotal={estimatedWithAddOn}
                   dayUseProducts={eligibleDayUseProducts}
                   allDayUseProducts={dayUseQuery.products}
+                  observatory={observatory}
+                  observatoryAvailable={observatoryAvailable}
+                  observatoryStatus={observatoryQuery.status}
+                  onReloadObservatory={() => void observatoryQuery.reload()}
                   lanternOption={lanternOption}
                   lanternStatus={ticketAddOnQuery.status}
                   onToggleLantern={() => setLanternAddOnId(lanternSelected ? null : lanternOption?.id ?? null)}
                   dayUseSettings={dayUseSettings}
-                  dayUseSettingsStatus={dayUseQuery.status}
+                  dayUseSettingsStatus={state.productType === "observatory" ? observatoryQuery.status : dayUseQuery.status}
                   dayUseSettingsError={dayUseQuery.error}
-                  onReloadDayUseSettings={() => void dayUseQuery.reload()}
+                  onReloadDayUseSettings={() => void (state.productType === "observatory" ? observatoryQuery.reload() : dayUseQuery.reload())}
                   onSelectDayUseProduct={setDayUseProductId}
                   getAvailability={getAvailability}
                   fetchAvailability={(input) => fetchAvailability(input)}
                   onNext={handleNext}
                   onBack={handleBack}
-                  canProceed={proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !isBusy && !hasActiveHold}
+                  canProceed={proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !interactionBusy && !hasActiveHold}
                   onSetTicketChoice={handleChooseTicket}
                   onSetVisitDate={setVisitDate}
                   onSetDayUseGuests={setDayUseGuests}
@@ -349,6 +430,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
                   onStartNewReservation={startNewReservation}
                   onReturnToBubbles={handleReturnToBubbles}
                 />
+                </fieldset>
               </div>
             </div>
 
@@ -378,7 +460,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
                 canProceed={
                   isLastStep
                     ? lastStepCanProceed
-                    : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !isBusy && !hasActiveHold
+                    : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !interactionBusy && !hasActiveHold
                 }
                 ctaLabel={summaryCTALabel}
               />
@@ -397,7 +479,7 @@ export function BookNowPage({ catalog }: BookNowPageProps) {
         canProceed={
           isLastStep
             ? lastStepCanProceed
-            : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !isBusy && !hasActiveHold
+            : proceed && productSelectionValid && (state.lanternAddOnId == null || lanternSelected) && !interactionBusy && !hasActiveHold
         }
         ctaLabel={
           isLastStep

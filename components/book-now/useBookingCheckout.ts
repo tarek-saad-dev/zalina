@@ -50,6 +50,7 @@ export function useBookingCheckout({
       rateLimit: tCheckout("rateLimit"),
       createFailed: tCheckout("createFailed"),
       createNetwork: tCheckout("createNetwork"),
+      observatoryCreateNetwork: tCheckout("observatoryCreateNetwork"),
       createRetry: tCheckout("createRetry"),
       incomplete: tCheckout("incomplete"),
       securing: tCheckout("securing"),
@@ -94,6 +95,7 @@ export function useBookingCheckout({
   const runnerRef = useRef<BookingCheckoutRunner | null>(null);
   if (!runnerRef.current) {
     runnerRef.current = new BookingCheckoutRunner({
+      onStateChange: (next) => setCheckout({ ...next }),
       onBubbleConflict: (message) => onConflictRef.current?.(message),
       navigate: (url, bookingRef) => {
         if (typeof window === "undefined") return;
@@ -122,7 +124,7 @@ export function useBookingCheckout({
 
   const markExpiredIfNeeded = useCallback(
     (booking: ApiBooking | null) => {
-      if (!booking) return false;
+      if (!booking || (runnerRef.current && isBusyCheckoutPhase(runnerRef.current.state.phase))) return false;
       const expiry = pickExpiryTimestamp({
         payment_expires_at: booking.payment_expires_at,
         hold_expires_at: booking.hold_expires_at,
@@ -169,10 +171,11 @@ export function useBookingCheckout({
   }, [checkout.booking, checkout.phase, markExpiredIfNeeded]);
 
   const startNewReservation = useCallback(() => {
-    clearPendingPaymentBooking();
-    runnerRef.current?.reset();
+    const runner = runnerRef.current;
+    if (!runner || !runner.reset()) return;
+    if (checkout.booking?.product_type !== "observatory") clearPendingPaymentBooking();
     setCheckout(createInitialCheckoutState());
-  }, []);
+  }, [checkout.booking]);
 
   const reserveAndPay = useCallback(async () => {
     const runner = runnerRef.current;
@@ -183,12 +186,14 @@ export function useBookingCheckout({
     if (runner.state.booking && markExpiredIfNeeded(runner.state.booking)) {
       return;
     }
-    await runner.reserveAndPay(
+    const operation = runner.reserveAndPay(
       state,
       accommodationTypes,
       dayUsePricePerGuest,
       locale
     );
+    syncFromRunner();
+    await operation;
     syncFromRunner();
   }, [
     accommodationTypes,

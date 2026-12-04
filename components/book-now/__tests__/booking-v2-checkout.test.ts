@@ -603,3 +603,155 @@ describe("cleanup safeguards", () => {
     expect(Object.keys(body)).toEqual(["gateway"]);
   });
 });
+
+describe("Observatory create safeguards", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("fails closed when cross-tab locks are unavailable", async () => {
+    vi.stubGlobal("navigator", {});
+    const create = vi.fn();
+    const runner = new BookingCheckoutRunner({ createObservatory: create });
+    await runner.create({ ...dayUseReady(), productType: "observatory" }, TYPES);
+    expect(create).not.toHaveBeenCalled();
+    expect(runner.state.phase).toBe("error");
+  });
+
+  it.each([409, 422, 429])("retains the marker after an undocumented %i rejection", async (status) => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("window", { localStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    } });
+    vi.stubGlobal("navigator", { locks: { request: async (_name: string, _options: unknown, callback: (lock: object) => unknown) => callback({}) } });
+    const runner = new BookingCheckoutRunner({ createObservatory: async () => { throw new ApiError("rejected", status); } });
+    await runner.create({ ...dayUseReady(), productType: "observatory" }, TYPES);
+    expect(JSON.parse(values.get("zalina.observatory.create.pending")!)).toEqual({ version: 2, attemptId: expect.any(String) });
+  });
+});
+
+describe('in-flight checkout safeguards', () => {
+  it('does not reset while payment is unresolved', async () => {
+    let finish!: (value: any) => void;
+    const navigate = vi.fn();
+    const runner = new BookingCheckoutRunner({ pay: () => new Promise(resolve => { finish = resolve; }), resolveGateway: () => 'paymob', persist: () => {}, navigate });
+    const booking = sampleBooking();
+    const pending = runner.pay(booking);
+    expect(runner.reset()).toBe(false);
+    expect(runner.state.phase).toBe('initiating_payment');
+    finish({ payment_url: 'https://accept.paymob.com/pay' });
+    await pending;
+    expect(runner.state.phase).toBe('redirecting');
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+  it.each(['reject', 'throw', 'busy'])('handles %s lock acquisition without posting', async mode => {
+    const createObservatory = vi.fn();
+    const request = mode === 'throw' ? () => { throw Error('lock'); } : mode === 'reject' ? () => Promise.reject(Error('lock')) : async (_: any, __: any, cb: any) => cb(null);
+    vi.stubGlobal('navigator', { locks: { request } });
+    const runner = new BookingCheckoutRunner({ createObservatory });
+    await expect(runner.create({ ...dayUseReady(), productType: 'observatory' }, TYPES)).resolves.toBeNull();
+    expect(runner.state.phase).toBe('error');
+    expect(createObservatory).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
+
+it("keeps a deferred payment locked across expiry and permits reset after an authoritative rejection", async () => {
+  vi.useFakeTimers();
+  try {
+    const booking = sampleBooking({ hold_expires_at: new Date(Date.now() + 1000).toISOString(), payment_expires_at: new Date(Date.now() + 1000).toISOString() });
+    let fail!: (error: Error) => void;
+    const navigate = vi.fn();
+    const runner = new BookingCheckoutRunner({ pay: () => new Promise((_, reject) => { fail = reject; }), resolveGateway: () => "paymob", persist: () => {}, navigate });
+    const pending = runner.pay(booking);
+    vi.advanceTimersByTime(2000);
+    expect(isHoldExpired(booking)).toBe(true);
+    expect(runner.reset()).toBe(false);
+    expect(runner.state.phase).toBe("initiating_payment");
+    fail(new ApiError("expired", 422));
+    await expect(pending).resolves.toBe(false);
+    expect(runner.state.phase).toBe("expired");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(runner.reset()).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+
+describe("Observatory payment recovery gate", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function recoveryFixture(promotion: "throw" | "ignore" | "ok", sessionAvailable = false) {
+    const markerKey = "zalina.observatory.create.pending";
+    const local = new Map<string, string>();
+    const session = new Map<string, string>();
+    let available = sessionAvailable;
+    const makeStore = (data: Map<string, string>) => ({
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+      removeItem: (key: string) => { data.delete(key); },
+    });
+    const store = makeStore(local);
+    vi.stubGlobal("window", {
+      localStorage: { ...store, setItem: (key: string, value: string) => {
+        if (key === markerKey && JSON.parse(value).version === 1) {
+          if (promotion === "throw") throw new Error("promotion failed");
+          if (promotion === "ignore") return;
+        }
+        store.setItem(key, value);
+      } },
+      get sessionStorage() { if (!available) throw new Error("session unavailable"); return makeStore(session); },
+    });
+    vi.stubGlobal("navigator", { locks: { request: async (_: string, __: unknown, cb: (lock: object) => unknown) => cb({}) } });
+    const booking = sampleBooking({ product_type: "observatory" });
+    const state = { ...dayUseReady(), productType: "observatory" as const };
+    state.dayUse = { productId: null, visitDate: "2099-12-15", guests: 2 };
+    const create = vi.fn().mockResolvedValue(booking);
+    const pay = vi.fn().mockResolvedValue({ payment_url: "https://accept.paymob.com/pay" });
+    const navigate = vi.fn();
+    const runner = new BookingCheckoutRunner({ createObservatory: create, pay, navigate, resolveGateway: () => "paymob" });
+    return { runner, state, booking, create, pay, navigate, local, markerKey, enableSession: () => { available = true; } };
+  }
+
+  it.each(["throw", "ignore"] as const)("blocks retry after %s marker promotion and unavailable session", async promotion => {
+    const f = recoveryFixture(promotion);
+    await f.runner.reserveAndPay(f.state, TYPES);
+    expect(f.runner.state.booking).toEqual(f.booking);
+    expect(f.runner.state.phase).toBe("error");
+    expect(JSON.parse(f.local.get(f.markerKey)!).version).toBe(2);
+    await f.runner.retryPayment();
+    f.enableSession();
+    await f.runner.retryPayment();
+    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.pay).not.toHaveBeenCalled();
+    expect(f.navigate).not.toHaveBeenCalled();
+    expect(JSON.parse(f.local.get(f.markerKey)!).version).toBe(2);
+  });
+
+  it("retries the same booking when matching marker exists and session storage becomes available", async () => {
+    const f = recoveryFixture("ok");
+    await f.runner.reserveAndPay(f.state, TYPES);
+    expect(f.runner.state.phase).toBe("error");
+    await f.runner.retryPayment();
+    expect(f.pay).not.toHaveBeenCalled();
+    f.enableSession();
+    await f.runner.retryPayment();
+    expect(f.create).toHaveBeenCalledTimes(1);
+    expect(f.pay).toHaveBeenCalledTimes(1);
+    expect(f.navigate).toHaveBeenCalledTimes(1);
+    expect(loadPendingPaymentBooking()?.booking_reference).toBe(f.booking.booking_reference);
+  });
+
+  it("blocks redirect if the known marker changes while payment is in flight", async () => {
+    const f = recoveryFixture("ok", true);
+    f.pay.mockImplementationOnce(async () => {
+      f.local.set(f.markerKey, JSON.stringify({ version: 2, attemptId: "different" }));
+      return { payment_url: "https://accept.paymob.com/pay" };
+    });
+    await f.runner.reserveAndPay(f.state, TYPES);
+    expect(f.pay).toHaveBeenCalledTimes(1);
+    expect(f.navigate).not.toHaveBeenCalled();
+    expect(f.runner.state.phase).toBe("error");
+    expect(JSON.parse(f.local.get(f.markerKey)!).attemptId).toBe("different");
+  });
+});

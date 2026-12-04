@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { isObservatoryCreateBlocked } from "@/lib/api/observatory-sales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,11 @@ async function proxy(req: NextRequest, pathParts: string[]) {
     };
 
     if (req.method !== "GET" && req.method !== "HEAD") {
-      init.body = await req.text();
+      const body = await req.text();
+      if (isObservatoryCreateBlocked(req.method, pathParts, body, process.env.OBSERVATORY_SALES_ENABLED)) {
+        return NextResponse.json({ success: false, message: "Booking unavailable." }, { status: 403, headers: privacyHeaders });
+      }
+      init.body = body;
     }
 
     const upstream = await fetch(target.toString(), init);

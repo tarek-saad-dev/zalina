@@ -141,7 +141,7 @@ export interface RawWeddingAvailability {
 export interface RawApiBooking {
   booking_reference: string;
   booking_code: string;
-  product_type: "day_use" | "bubble_stay" | "wedding";
+  product_type: "day_use" | "bubble_stay" | "wedding" | "observatory";
   status: string;
   operational_status?: string | null;
   total: string;
@@ -167,6 +167,8 @@ export interface RawApiBooking {
   guest_name?: string;
   guest_email?: string;
   guest_phone?: string;
+  observatory_product?: { id: number; slug: string; name_en: string; name_ar: string } | null;
+  credential?: { type: "booking"; booking_code: string; lookup_path: string; qr_payload_url: string } | null;
   wedding_date?: string | null;
   wedding_package_id?: number | null;
   wedding_package?: {
@@ -182,7 +184,7 @@ export interface RawApiBooking {
 export interface RawTicketLookup {
   booking_code: string;
   booking_reference: string;
-  product_type: "day_use" | "bubble_stay" | "wedding";
+  product_type: "day_use" | "bubble_stay" | "wedding" | "observatory";
   status: string;
   payment_status?: string;
   guests: number;
@@ -473,6 +475,8 @@ export function normalizeBooking(raw: RawApiBooking): ApiBooking {
     guest_name: raw.guest_name,
     guest_email: raw.guest_email,
     guest_phone: raw.guest_phone,
+    observatory_product: raw.observatory_product ?? null,
+    credential: raw.credential ?? null,
     wedding_date: raw.wedding_date ?? null,
     wedding_package_id: raw.wedding_package_id ?? null,
     wedding_package: raw.wedding_package

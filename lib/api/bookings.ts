@@ -1,3 +1,4 @@
+import { buildObservatoryBookingPayload, type CreateObservatoryBookingPayload } from "./observatory";
 import { apiFetch } from "./client";
 import {
   assertNoLegacyBookingFields,
@@ -20,6 +21,7 @@ import { resolveApiLocale } from "./locale";
 
 function postBooking(
   payload:
+    | CreateObservatoryBookingPayload
     | CreateDayUseBookingPayload
     | CreateBubbleStayBookingPayload
     | CreateWeddingBookingPayload,
@@ -136,4 +138,9 @@ export async function getBooking(
     return raw as unknown as ApiBooking;
   }
   return normalizeBooking(raw);
+}
+
+/** Create the independent Observatory booking with an explicit field allowlist. */
+export function createObservatoryBooking(input: CreateObservatoryBookingPayload, locale?: string): Promise<ApiBooking> {
+  return postBooking(buildObservatoryBookingPayload(input), locale);
 }

@@ -51,6 +51,10 @@ export const DAY_USE_STEPS: BookingStepDefinition[] = [
   stepDef("review"),
 ];
 
+export const OBSERVATORY_STEPS: BookingStepDefinition[] = [
+  PRODUCT_STEP, stepDef("date_guests"), stepDef("guest_details"), stepDef("review"),
+];
+
 export const BUBBLE_STAY_STEPS: BookingStepDefinition[] = [
   PRODUCT_STEP,
   stepDef("dates_guests"),
@@ -64,6 +68,7 @@ export function getActiveSteps(
   productType: BookingProductType | null
 ): BookingStepDefinition[] {
   if (productType === "day_use") return DAY_USE_STEPS;
+  if (productType === "observatory") return OBSERVATORY_STEPS;
   if (productType === "bubble_stay") return BUBBLE_STAY_STEPS;
   return [PRODUCT_STEP];
 }

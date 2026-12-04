@@ -24,6 +24,7 @@ const STATUS_LABELS: Record<string, Copy> = {
     en: "Checked in",
     ar: "تم تسجيل الدخول",
   },
+  pending_check_out: { en: "Check-out pending", ar: "بانتظار تسجيل الخروج" },
   checked_out: {
     en: "Checked out",
     ar: "تم تسجيل الخروج",
@@ -89,6 +90,9 @@ export function productTypeLabel(
   }
   if (product === "bubble_stay") {
     return pick(locale, { en: "Bubble Stay", ar: "إقامة الفقاعات" });
+  }
+  if (product === "observatory") {
+    return pick(locale, { en: "Observatory", ar: "المرصد" });
   }
   if (product === "wedding") {
     return pick(locale, { en: "Wedding", ar: "حفل زفاف" });

@@ -72,6 +72,7 @@ export function parsePersistedBookingState(raw: unknown): BookingState | null {
 
   if (
     candidate.productType !== null &&
+    candidate.productType !== "observatory" &&
     candidate.productType !== "day_use" &&
     candidate.productType !== "bubble_stay"
   ) {

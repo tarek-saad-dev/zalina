@@ -1,0 +1,40 @@
+name: Observatory isolated browser QA
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  observatory-browser:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/issue-54'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:4188
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_PAYMENT_GATEWAY: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: npm install --no-save --package-lock=false --no-audit --no-fund playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run isolated browser checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/observatory-browser-run.cjs
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: observatory-browser-evidence
+          path: artifacts/observatory-browser/
+          retention-days: 3

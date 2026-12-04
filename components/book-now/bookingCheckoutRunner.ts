@@ -2,6 +2,7 @@ import {
   ApiError,
   createBubbleStayBooking,
   createDayUseBooking,
+  createObservatoryBooking,
   initiatePayment,
   type ApiBooking,
   type PaymentGateway,
@@ -18,13 +19,14 @@ import {
   type CheckoutPhase,
   type CheckoutState,
 } from "./checkoutTypes";
+import { OBSERVATORY_LOCK, OBSERVATORY_MARKER, readObservatoryMarker } from "./observatoryRecovery";
 import { prepareBookingPayload } from "./prepareBookingPayload";
 import { resolvePaymentGateway } from "./paymentGateway";
 import {
   isSafePaymentUrl,
   navigateAfterPaymentInitiation,
 } from "./paymentUrl";
-import { savePendingPaymentBooking } from "./paymentHandoffStorage";
+import { loadPendingPaymentBooking, savePendingPaymentBooking } from "./paymentHandoffStorage";
 import { pickExpiryTimestamp } from "./useHoldCountdown";
 import { selectEstimatedTotal } from "./bookingSelectors";
 import {
@@ -39,6 +41,7 @@ export type CheckoutCopy = {
   rateLimit: string;
   createFailed: string;
   createNetwork: string;
+  observatoryCreateNetwork: string;
   createRetry: string;
   incomplete: string;
   securing: string;
@@ -69,6 +72,7 @@ export const DEFAULT_CHECKOUT_COPY: CheckoutCopy = {
   createFailed: "Unable to create your reservation.",
   createNetwork:
     "We could not confirm whether your reservation was created. Please wait a moment, then check carefully before trying again — do not submit repeatedly.",
+  observatoryCreateNetwork: "We could not confirm whether your reservation was created. Please contact support to check before making another reservation.",
   createRetry: "Unable to create your reservation. Please try again.",
   incomplete: "Please complete all booking details before continuing.",
   securing: "Securing your reservation…",
@@ -248,7 +252,9 @@ export type ValidationIssueTranslator = (
 ) => string;
 
 export interface CheckoutRunnerDeps {
+  onStateChange?: (state: CheckoutState) => void;
   createDayUse?: typeof createDayUseBooking;
+  createObservatory?: typeof createObservatoryBooking;
   createBubbleStay?: typeof createBubbleStayBooking;
   pay?: typeof initiatePayment;
   resolveGateway?: () => PaymentGateway;
@@ -264,7 +270,9 @@ export interface CheckoutRunnerDeps {
  * Booking creation is NOT client-idempotent; payment initiation is.
  */
 export class BookingCheckoutRunner {
-  state: CheckoutState = createInitialCheckoutState();
+  private currentState: CheckoutState = createInitialCheckoutState();
+  get state() { return this.currentState; }
+  set state(value: CheckoutState) { this.currentState = value; this.deps.onStateChange?.(value); }
   private inFlight = false;
   private createCount = 0;
   private payCount = 0;
@@ -303,12 +311,14 @@ export class BookingCheckoutRunner {
   }
 
   reset() {
+    if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return false;
     this.state = createInitialCheckoutState();
     this.inFlight = false;
     this.createCount = 0;
     this.payCount = 0;
     this.lastPayReference = null;
     this.lastPayBody = null;
+    return true;
   }
 
   setPhase(phase: CheckoutPhase) {
@@ -329,10 +339,30 @@ export class BookingCheckoutRunner {
     wizard: BookingState,
     accommodationTypes: AccommodationTypeMeta[],
     dayUsePricePerGuest?: number | null,
-    locale?: string
+    locale?: string,
+    lockHeld = false
   ): Promise<ApiBooking | null> {
+    if (wizard.productType === "observatory" && !lockHeld) {
+      if (typeof navigator === "undefined" || !navigator.locks?.request) {
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+        return null;
+      }
+      try {
+      return await navigator.locks.request(OBSERVATORY_LOCK, { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+          this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+          return null;
+        }
+        return this.create(wizard, accommodationTypes, dayUsePricePerGuest, locale, true);
+      });
+      } catch {
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+        return null;
+      }
+    }
     if (this.inFlight || isBusyCheckoutPhase(this.state.phase)) return null;
     if (this.state.booking) return this.state.booking;
+
 
     const prepared = prepareBookingPayload(wizard, accommodationTypes);
     if (!prepared) {
@@ -359,6 +389,23 @@ export class BookingCheckoutRunner {
       return null;
     }
 
+    // Persist before sending: a reload or interrupted response must not permit a second POST.
+    const observatory = prepared.product === "observatory";
+    const key = OBSERVATORY_MARKER;
+    let attemptMarker: string | null = null;
+    if (observatory) {
+      try {
+        const storage = window.localStorage;
+        if (storage.getItem(key)) throw new Error("Unresolved create");
+        // A fresh durable identity prevents stale support confirmations from clearing a later attempt.
+        attemptMarker = JSON.stringify({ version: 2, attemptId: crypto.randomUUID() });
+        storage.setItem(key, attemptMarker);
+        if (storage.getItem(key) !== attemptMarker) throw new Error("Observatory marker was not saved");
+      } catch {
+        this.state = { ...this.state, phase: "error", error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" }, statusMessage: null };
+        return null;
+      }
+    }
     this.inFlight = true;
     const estimate = selectEstimatedTotal(
       wizard,
@@ -382,9 +429,31 @@ export class BookingCheckoutRunner {
       const booking =
         prepared.product === "day_use"
           ? await createDayUse(prepared.payload, locale)
-          : await createBubbleStay(prepared.payload, locale);
+          : prepared.product === "observatory"
+            ? await (this.deps.createObservatory ?? createObservatoryBooking)(prepared.payload, locale)
+            : await createBubbleStay(prepared.payload, locale);
 
+      if (observatory && (booking?.product_type !== "observatory" || typeof booking?.booking_reference !== "string" || !booking.booking_reference.trim() || typeof booking.booking_code !== "string" || !booking.booking_code.trim())) {
+        throw new Error("Invalid Observatory booking response");
+      }
+      if (observatory) {
+        // Retain the successful response even if durable storage fails.
+        this.state = { phase: "created", booking, error: null, estimateAtCreate: estimate, statusMessage: this.copy.reserved };
+      }
+      if (observatory) {
+        // Record the known identity even if session storage is unavailable.
+        if (!attemptMarker || window.localStorage.getItem(key) !== attemptMarker) throw new Error("Observatory marker changed");
+        window.localStorage.setItem(key, JSON.stringify({ version: 1, reference: booking.booking_reference, code: booking.booking_code }));
+        const known = readObservatoryMarker();
+        if (known?.reference !== booking.booking_reference || known.code !== booking.booking_code) throw new Error("Observatory marker promotion was not saved");
+      }
       persist(booking);
+      if (observatory) {
+        const saved = loadPendingPaymentBooking();
+        if (saved?.booking_reference !== booking.booking_reference || saved.booking_code !== booking.booking_code) {
+          throw new Error("Observatory recovery details were not saved");
+        }
+      }
       this.state = {
         phase: "created",
         booking,
@@ -397,7 +466,9 @@ export class BookingCheckoutRunner {
       return booking;
     } catch (err) {
       this.inFlight = false;
-      const mapped = mapCreateError(err, this.copy);
+      const mapped = observatory
+        ? { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" as const }
+        : mapCreateError(err, this.copy);
       this.state = {
         ...this.state,
         phase: "error",
@@ -405,11 +476,35 @@ export class BookingCheckoutRunner {
         error: mapped,
         statusMessage: null,
       };
-      if (mapped.kind === "conflict") {
+      if (mapped.kind === "conflict" && wizard.productType === "bubble_stay") {
         this.deps.onBubbleConflict?.(mapped.message);
       }
       return null;
     }
+  }
+
+  /** Never initiate or redirect Observatory payment without matching recovery in both stores. */
+  private verifyObservatoryPaymentRecovery(booking: ApiBooking, persist: (booking: ApiBooking) => void): boolean {
+    if (booking.product_type !== "observatory") return true;
+    try {
+      const known = readObservatoryMarker();
+      if (known?.reference !== booking.booking_reference || known.code !== booking.booking_code) return false;
+      persist(booking);
+      const saved = loadPendingPaymentBooking();
+      return saved?.product_type === "observatory" && saved.booking_reference === booking.booking_reference && saved.booking_code === booking.booking_code;
+    } catch { return false; }
+  }
+
+  private blockObservatoryPayment(booking: ApiBooking): false {
+    this.inFlight = false;
+    this.state = {
+      ...this.state,
+      phase: "error",
+      booking,
+      error: { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" },
+      statusMessage: null,
+    };
+    return false;
   }
 
   async pay(booking: ApiBooking, locale?: string): Promise<boolean> {
@@ -457,6 +552,7 @@ export class BookingCheckoutRunner {
       });
 
     try {
+      if (!this.verifyObservatoryPaymentRecovery(booking, persist)) return this.blockObservatoryPayment(booking);
       const gateway = resolveGateway();
       const body = buildPaymentInitBody(gateway);
       this.lastPayBody = body;
@@ -480,7 +576,8 @@ export class BookingCheckoutRunner {
         return false;
       }
 
-      persist(booking);
+      if (!this.verifyObservatoryPaymentRecovery(booking, persist)) return this.blockObservatoryPayment(booking);
+      if (booking.product_type !== "observatory") persist(booking);
       this.state = {
         ...this.state,
         phase: "redirecting",
@@ -494,7 +591,8 @@ export class BookingCheckoutRunner {
       this.inFlight = false;
       const mapped = mapPaymentError(err, this.copy);
       if (mapped.status === 409) {
-        persist(booking);
+        if (!this.verifyObservatoryPaymentRecovery(booking, persist)) return this.blockObservatoryPayment(booking);
+        if (booking.product_type !== "observatory") persist(booking);
         this.state = {
           ...this.state,
           phase: "already_paid",

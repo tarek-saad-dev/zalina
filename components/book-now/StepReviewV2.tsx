@@ -90,7 +90,7 @@ export function StepReviewV2({
 
   const busy = isBusyCheckoutPhase(checkout.phase);
   const expired =
-    checkout.phase === "expired" || (booking != null && countdown.isExpired);
+    checkout.phase === "expired" || (!busy && booking != null && countdown.isExpired);
   const alreadyPaid = checkout.phase === "already_paid";
   const hasHold = booking != null && !expired && !alreadyPaid;
 
@@ -156,7 +156,7 @@ export function StepReviewV2({
           marginBottom: "22px",
         }}
       >
-        {state.productType === "day_use" && (
+        {(state.productType === "day_use" || state.productType === "observatory") && (
           <>
             <Row label={t("review.experience")} value={t(state.ticketChoice === "observatory_experience" ? "summary.observatory" : "summary.dayUse")} />
             <Row
@@ -325,7 +325,7 @@ export function StepReviewV2({
             value={
               estimatedTotal == null
                 ? emDash
-                : state.productType === "day_use" && dayUseSettings
+                : (state.productType === "day_use" || state.productType === "observatory") && dayUseSettings
                   ? formatMoneyAmount(
                       estimatedTotal,
                       dayUseSettings.currency,

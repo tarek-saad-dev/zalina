@@ -16,7 +16,7 @@ import { StepProduct } from "./StepProduct";
 import { StepDayUseProduct } from "./StepDayUseProduct";
 import { StepDayUseDateGuests } from "./StepDayUseDateGuests";
 import { StepLanternAddOn } from "./StepLanternAddOn";
-import { observatoryIsBookable } from "./ticketProducts";
+import type { ObservatoryProduct } from "@/lib/api/observatory";
 import { StepBubbleStayDatesGuests } from "./StepBubbleStayDatesGuests";
 import { StepBubbles } from "./StepBubbles";
 import { StepGuestDetailsV2 } from "./StepGuestDetailsV2";
@@ -35,6 +35,10 @@ interface StepShellProps {
   estimatedTotal: number | null;
   dayUseProducts: DayUseProduct[];
   allDayUseProducts: DayUseProduct[];
+  observatory: ObservatoryProduct | null;
+  observatoryAvailable: boolean;
+  observatoryStatus: "loading" | "ready" | "error";
+  onReloadObservatory: () => void;
   lanternOption: BookableTicketAddOn | null;
   lanternStatus: "loading" | "ready" | "error";
   onToggleLantern: () => void;
@@ -118,7 +122,10 @@ export function StepShell(props: StepShellProps) {
             state={state}
             dayUseProducts={props.allDayUseProducts}
             onSetTicketChoice={props.onSetTicketChoice}
-            observatoryAvailable={observatoryIsBookable(props.allDayUseProducts)}
+            observatoryAvailable={props.observatoryAvailable}
+            observatory={props.observatory}
+            observatoryStatus={props.observatoryStatus}
+            onReloadObservatory={props.onReloadObservatory}
           />
         )}
         {currentStep.id === "day_use_product" && (
@@ -144,13 +151,13 @@ export function StepShell(props: StepShellProps) {
             onSetDayUseGuests={props.onSetDayUseGuests}
             estimatedTotal={props.estimatedTotal}
           />
-          <StepLanternAddOn
+          {state.productType === "day_use" && <StepLanternAddOn
             state={state}
             option={props.lanternOption}
             status={props.lanternStatus}
             locale={props.locale}
             onToggle={props.onToggleLantern}
-          />
+          />}
           </>
         )}
         {currentStep.id === "dates_guests" && (
