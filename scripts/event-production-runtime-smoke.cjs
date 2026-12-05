@@ -119,6 +119,14 @@ async function inspectLiveContract(){
     await page.getByRole('heading',{name:locale==='ar'?data.name_ar:data.name_en,exact:true}).waitFor();
     await page.locator('.event-package-card').first().waitFor();
     assert.equal(await page.locator('.event-package-card').count(),data.packages.filter(p=>p.is_active).length);
+    const details=page.locator('.event-landing-hero__details');
+    assert.equal(await details.locator('small').filter({hasText:/^(THE TIME|الوقت)$/}).count(),0);
+    for(const selector of ['.event-landing-hero__details','.event-info-panel','.event-schedule-section','.event-countdown-copy']){
+      const nodes=page.locator(selector);
+      for(const value of await nodes.allTextContents())assert.doesNotMatch(value,/[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}/,'No displayed clock time in '+selector);
+    }
+    for(const dateNode of await page.locator('.event-schedule-card time').all())assert.ok((await dateNode.innerText()).trim().length>0);
+    console.log('PASS date-only presentation '+locale+' '+width);
     if(data.purchase_enabled&&av?.sales_enabled)await page.locator('.event-quantity-stepper input').first().waitFor({timeout:20000});
     for(const pkg of data.packages.filter(p=>p.is_active)){
       const card=page.locator('.event-package-card').filter({has:page.getByRole('heading',{name:locale==='ar'?pkg.name_ar:pkg.name_en,exact:true})});

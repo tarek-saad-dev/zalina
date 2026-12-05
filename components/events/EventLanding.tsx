@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, CalendarDays, Clock3, MapPin, Minus, Plus, Ticket, Users, ShieldCheck, Sparkles, Check, ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarDays, MapPin, Minus, Plus, Ticket, Users, ShieldCheck, Sparkles, Check, ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { createEventBooking, eventQuantitiesValid, getEventAvailability, type EventAvailability, type EventEdition, type EventStatusOnly } from "@/lib/api/events";
 import { eventCanPurchase } from "@/lib/api/event-view";
@@ -79,7 +79,7 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
   useEffect(() => { if (bookingsEnabled && full && !preview && event.purchase_enabled) void refreshAvailability(); }, [event.slug, locale, preview, bookingsEnabled]);
   const estimate = eventEstimate(packages.map(p => ({ website_price: p.website_price, quantity: quantities[p.id] || 0 })));
   const guests = packages.reduce((sum, p) => sum + (quantities[p.id] || 0) * p.guests_per_package, 0);
-  const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
+  const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!valid || inFlight.current) return;
@@ -136,7 +136,6 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
   const canShowBooking = bookingsEnabled && full && supportedDate && !preview && !disabled && event.public_sales_enabled && eventCanPurchase(event);
   const resolvedDay = full ? event.schedule_meta?.resolved_visit_date ?? event.schedule_meta?.event_start_date : null;
   const localizedDay = full && (event.event_starts_at || resolvedDay) ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(event.event_starts_at || `${resolvedDay}T12:00:00Z`)) : null;
-  const time = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
   const title = ar ? event.name_ar : event.name_en;
   const schedule = full ? getEventSchedule(event, ar) : [];
   const changeQuantity = (id: number, value: number) => setQuantities(previous => ({ ...previous, [id]: value }));
@@ -159,7 +158,6 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
             {full && <>
               <div className="event-landing-hero__details">
                 {localizedDay && <span><CalendarDays size={21} aria-hidden="true"/><span><small>{ar ? "التاريخ" : "THE DATE"}</small>{localizedDay}</span></span>}
-                {event.event_starts_at && <span><Clock3 size={21} aria-hidden="true"/><span><small>{ar ? "الوقت" : "THE TIME"}</small>{time(event.event_starts_at)}{event.event_ends_at && ` – ${time(event.event_ends_at)}`}</span></span>}
                 <span><MapPin size={21} aria-hidden="true"/><span><small>{ar ? "المكان" : "THE VENUE"}</small>{ar ? "زالينا، الأقصر، مصر" : "Zalina, Luxor, Egypt"}</span></span>
               </div>
               <div className="event-poster-actions">{canShowBooking && <a href="#event-packages" className="event-landing-primary event-hero-cta">{ar ? "اختر باقتك" : "Explore packages"}<ArrowDown size={18} aria-hidden="true"/></a>}
@@ -182,8 +180,8 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
             {description && <p>{description}</p>}
           </div>
           <div className="event-info-panel"><div className="event-panel-kicker"><Sparkles size={14} aria-hidden="true"/>{ar ? "تفاصيل الأمسية" : "Event details"}</div>
-            <div className="event-info-row"><CalendarDays aria-hidden="true"/><div><strong>{ar ? "موعد الفعالية" : "Event schedule"}</strong><p>{event.event_starts_at ? date(event.event_starts_at) : (localizedDay ?? (ar ? "لم يحدد بعد" : "To be announced"))}{event.event_ends_at && <><br/>{ar ? "حتى " : "Until "}{date(event.event_ends_at)}</>}</p></div></div>
-            {event.admission_opens_at && <div className="event-info-row"><Clock3 aria-hidden="true"/><div><strong>{ar ? "الدخول" : "Admission"}</strong><p>{date(event.admission_opens_at)}{event.admission_closes_at && <><br/>{ar ? "حتى " : "Until "}{date(event.admission_closes_at)}</>}</p></div></div>}
+            <div className="event-info-row"><CalendarDays aria-hidden="true"/><div><strong>{ar ? "موعد الفعالية" : "Event schedule"}</strong><p>{event.event_starts_at ? date(event.event_starts_at) : (localizedDay ?? (ar ? "لم يحدد بعد" : "To be announced"))}{event.event_ends_at && date(event.event_ends_at) !== date(event.event_starts_at) && <><br/>{ar ? "حتى " : "Until "}{date(event.event_ends_at)}</>}</p></div></div>
+            {event.admission_opens_at && <div className="event-info-row"><CalendarDays aria-hidden="true"/><div><strong>{ar ? "الدخول" : "Admission"}</strong><p>{date(event.admission_opens_at)}{event.admission_closes_at && date(event.admission_closes_at) !== date(event.admission_opens_at) && <><br/>{ar ? "حتى " : "Until "}{date(event.admission_closes_at)}</>}</p></div></div>}
             <div className="event-info-row"><MapPin aria-hidden="true"/><div><strong>{ar ? "المكان" : "Location"}</strong><p>{ar ? "قرية زالينا العربية، الأقصر، مصر" : "Zalina Arabian Village, Luxor, Egypt"}</p></div></div>
           </div>
         </section>

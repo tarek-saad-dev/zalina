@@ -86,6 +86,35 @@ describe("Event screen acceptance", () => {
     expect(text()).toContain(locale==="ar"?"الحجز قريبًا":"Booking coming soon");
     expect(rendered!.root.findAllByType("a").map(a=>a.props.href)).toEqual([`/${locale}/events/sample`]);
   });
+  it.each(["en","ar"] as const)("renders dates only in event hero, schedule and details (%s)", async locale => {
+    const ar = locale === "ar";
+    const start = "2026-12-30T22:00:00Z"; // 31 December midnight in Cairo.
+    const end = "2026-12-31T21:00:00Z";
+    const close = "2026-12-31T22:00:00Z"; // 1 January in Cairo.
+    const edition = { ...event, event_starts_at: start, event_ends_at: end, admission_opens_at: start, admission_closes_at: close };
+    await act(async()=>{rendered=create(React.createElement(EventLanding,{event:edition,locale,preview:true}));});
+    const hero=rendered!.root.findByProps({className:"event-landing-hero__details"});
+    expect(hero.findAllByType("small").map(n=>n.props.children)).toEqual(ar?["التاريخ","المكان"]:["THE DATE","THE VENUE"]);
+    const cards=rendered!.root.findAllByProps({className:"event-schedule-card"});
+    expect(cards).toHaveLength(4);
+    const short=new Intl.DateTimeFormat(ar?"ar-EG":"en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Cairo"});
+    for(const card of cards){
+      const time=card.findByType("time");
+      expect(time.props.children).toBe(short.format(new Date(time.props.dateTime)));
+      expect(card.findAllByType("small")).toHaveLength(0);
+    }
+    const rows=rendered!.root.findAllByProps({className:"event-info-row"});
+    expect(rows[0].findByType("p").findAllByType("br")).toHaveLength(0);
+    expect(rows[1].findByType("p").findAllByType("br")).toHaveLength(1);
+    const long=new Intl.DateTimeFormat(ar?"ar-EG":"en-GB",{dateStyle:"long",timeZone:"Africa/Cairo"});
+    // React fragments carry Fiber owner references; inspect rendered host text, not element props.
+    const paragraphText = (index: number) => rows[index].findByType("p").children
+      .filter((child): child is string => typeof child === "string").join("");
+    expect(paragraphText(0)).toBe(long.format(new Date(start)));
+    expect(paragraphText(1)).toBe(long.format(new Date(start)) + (ar ? "حتى " : "Until ") + long.format(new Date(close)));
+    expect(paragraphText(1)).not.toMatch(/[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}/);
+    expect(mocks.createBooking).not.toHaveBeenCalled();
+  });
   it("allows only one availability refresh while a request is pending", async () => {
     storage();
     let finish!: (value: EventAvailability) => void;
