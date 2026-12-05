@@ -1,0 +1,88 @@
+name: Event production read-only diagnostic
+on:
+  push:
+    branches: [codex/issue-56]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install temporary browser
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Read-only production diagnostics
+        shell: bash
+        run: |
+          mkdir -p evidence
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          const site = 'https://zalinaarabianvillage.com';
+          const api = 'https://api.zalinaarabianvillage.com';
+          const slug = 'zalina-new-year-2027';
+          const allowed = new Set([site,api,'https://www.zalinaarabianvillage.com']);
+          const safe = value => { try { const u=new URL(value); return u.origin+u.pathname; } catch {return '[invalid URL]';} };
+          const redact = value => String(value).replace(/https?:\/\/[^\s)]+/g,safe).slice(0,1800);
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            let failures=0;
+            try {
+              for(const locale of ['en','ar']) for(const navigation of ['direct','home']) {
+                const tag=locale+'-'+navigation;
+                const context=await browser.newContext({viewport:{width:1366,height:768},serviceWorkers:'block',locale:locale==='ar'?'ar-EG':'en-GB'});
+                await context.route('**/*',route=>{
+                  const req=route.request(),url=new URL(req.url());
+                  if(!['GET','HEAD'].includes(req.method()) || !allowed.has(url.origin) || /\/(bookings|tickets|admin|auth|pay|checkout)(\/|$)/i.test(url.pathname)) return route.abort();
+                  return route.continue();
+                });
+                const page=await context.newPage();
+                const errors=[];
+                page.on('pageerror',e=>{errors.push(redact(e.stack||e.message));console.log(tag+' PAGEERROR '+redact(e.stack||e.message));});
+                page.on('console',m=>{if(m.type()==='error')console.log(tag+' CONSOLE '+redact(m.text()));});
+                page.on('response',r=>{if(r.status()>=400)console.log(tag+' HTTP '+r.status()+' '+safe(r.url()));});
+                page.on('requestfailed',r=>{if(['script','document'].includes(r.resourceType()))console.log(tag+' FAILED '+safe(r.url())+' '+r.failure()?.errorText);});
+                try {
+                  const path='/'+locale+'/events/'+slug;
+                  if(navigation==='direct') {
+                    const response=await page.goto(site+path,{waitUntil:'domcontentloaded',timeout:45000});
+                    console.log(tag+' DOCUMENT '+response?.status());
+                    assert.ok(response?.ok(),'Document not OK');
+                  } else {
+                    await page.goto(site+'/'+locale,{waitUntil:'domcontentloaded',timeout:45000});
+                    const link=page.locator('a[href*="/events/'+slug+'"]').first();
+                    await link.waitFor({state:'visible',timeout:25000});
+                    await link.click({timeout:20000});
+                    await page.waitForURL('**/events/'+slug,{timeout:30000});
+                  }
+                  await page.locator('.event-landing h1').waitFor({state:'visible',timeout:25000});
+                  await page.waitForTimeout(3500);
+                  assert.equal(errors.length,0,'Client exception');
+                  assert.equal(await page.getByText('Application error: a client-side exception',{exact:false}).count(),0);
+                  console.log('PASS '+tag);
+                } catch(e) {
+                  failures++; console.log('FAIL '+tag+' '+redact(e.message));
+                } finally {
+                  await page.screenshot({path:'evidence/'+tag+'.png',animations:'disabled'}).catch(()=>{});
+                  await context.close();
+                }
+              }
+              const r=await fetch(api+'/api/v1/events/editions/'+slug,{redirect:'error',signal:AbortSignal.timeout(10000)});
+              console.log('PUBLIC API HTTP '+r.status);
+              const body=await r.json();const e=body.data;
+              if(e&&typeof e==='object')console.log('PUBLIC API SHAPE '+JSON.stringify({keys:Object.keys(e),availability_state:e.availability_state,packages:Array.isArray(e.packages)?e.packages.map(p=>({keys:Object.keys(p),priceType:typeof p.website_price})):typeof e.packages,gallery:Array.isArray(e.gallery)?e.gallery.length:typeof e.gallery,dates:Object.fromEntries(['event_starts_at','event_ends_at','admission_opens_at','admission_closes_at'].map(k=>[k,e[k]===null?'null':typeof e[k]==='string'&&Number.isFinite(Date.parse(e[k]))?'valid':'invalid']))}));
+            } finally { await browser.close(); }
+            if(failures)process.exitCode=1;
+          })().catch(e=>{console.error(redact(e.message));process.exitCode=1;});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: event-public-diagnostic
+          path: evidence/
+          retention-days: 1
