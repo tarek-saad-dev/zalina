@@ -1,0 +1,58 @@
+name: Event production-runtime contract QA
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  production-runtime:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/issue-58'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:4188
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_PAYMENT_GATEWAY: mock
+      OBSERVATORY_SALES_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: git diff HEAD^1 HEAD --check
+      - run: npm run lint
+      - name: Build and exercise production runtime against read-only relay
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/event-production
+          setsid node scripts/event-readonly-qa-api.cjs >artifacts/event-production/relay.log 2>&1 &
+          mock=$!
+          app=''
+          trap 'for p in "$mock" "$app"; do if [[ -n "$p" ]]; then kill -- -"$p" 2>/dev/null || true; fi; done' EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4188/api/v1/events/announcement >/dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4188/api/v1/events/announcement >/dev/null
+          npm run build
+          export OBSERVATORY_QA_NONCE="$(node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')"
+          NODE_OPTIONS="--require=$PWD/scripts/observatory-loopback-only.cjs" setsid node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 >artifacts/event-production/next.log 2>&1 &
+          app=$!
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/en >/dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/en >/dev/null
+          node scripts/event-production-runtime-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: event-production-runtime-evidence
+          path: artifacts/event-production/
+          retention-days: 3
