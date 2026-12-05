@@ -1,5 +1,4 @@
 import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
-import { websiteBookingsEnabled, websiteMockBookingsEnabled, websiteBookingPolicy } from "@/lib/api/website-booking-sales";
 import { BookingComingSoon } from "@/components/book-now/BookingComingSoon";
 import { setRequestLocale } from "next-intl/server";
 import { BookNowPage } from "@/components/book-now/BookNowPage";
@@ -23,7 +22,8 @@ export async function generateMetadata({ params }: Props) {
 export default async function BookNow({ params }: Props) {
   setRequestLocale(params.locale);
   const locale = localeFromParams(params.locale);
-  if (!websiteBookingsEnabled()) return <BookingComingSoon />;
+  const snapshot = effectiveBookingSettings();
+  if (![snapshot.policy.day_use, snapshot.policy.observatory, snapshot.policy.bubble_stay].some(Boolean)) return <BookingComingSoon />;
   const accommodations = await listAccommodationTypes({ locale });
 
   const catalog = {
@@ -57,6 +57,5 @@ export default async function BookNow({ params }: Props) {
       ),
   };
 
-  const mockMode=effectiveBookingSettings().mode === "mock";
-  return <BookNowPage catalog={catalog} mockMode={mockMode} policy={effectiveBookingSettings().policy} />;
+  return <BookNowPage catalog={catalog} mockMode={snapshot.mode === "mock"} policy={snapshot.policy} />;
 }

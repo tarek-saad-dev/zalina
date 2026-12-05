@@ -1,5 +1,4 @@
 import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
-import { websiteBookingPolicy } from "@/lib/api/website-booking-sales";
 import type { Metadata } from "next";
 import { eventLandingPath, getEventAnnouncement, getEventEdition } from "@/lib/api/events";
 import { isEventAnnouncement, isEventLanding } from "@/lib/api/event-runtime";

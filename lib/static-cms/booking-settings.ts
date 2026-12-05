@@ -13,7 +13,7 @@ const empty = (): BookingSettings => ({version: 0, updatedAt: null, choice: null
 function validChoice(value: unknown): value is BookingChoice {
  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
  const v = value as Record<string, unknown>;
- if (Object.keys(v).sort().join() !== "mode,products" || !["closed", "mock", "live"].includes(String(v.mode)) || !v.products || typeof v.products !== "object" || Array.isArray(v.products)) return false;
+ if (Object.keys(v).sort().join() !== "mode,products" || (typeof v.mode !== "string" || !["closed", "mock", "live"].includes(v.mode)) || !v.products || typeof v.products !== "object" || Array.isArray(v.products)) return false;
  const p = v.products as Record<string, unknown>;
  return Object.keys(p).sort().join() === [...bookingProducts].sort().join() && bookingProducts.every(k => typeof p[k] === "boolean");
 }
@@ -32,13 +32,14 @@ export function readBookingSettings(): BookingSettings {
  } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT" && fs.statSync(dir).isDirectory()) return empty(); throw error; }
 }
 export function saveBookingSettings(version: number, choice: unknown, confirmLive: unknown): BookingSettings {
- if (!Number.isSafeInteger(version) || version < 0 || !(choice === null || validChoice(choice)) || (choice && choice.mode === "live" && confirmLive !== true)) throw new Error("Invalid settings");
+ if (!Number.isSafeInteger(version) || version < 0 || typeof confirmLive !== "boolean" || !(choice === null || validChoice(choice)) || (choice && choice.mode === "live" && confirmLive !== true)) throw new Error("Invalid settings");
  const dir = cmsDirectory(); if (!dir) throw new Error("Storage unavailable");
  fs.mkdirSync(dir, {recursive:true, mode:0o700});
  const previous = readBookingSettings();
  if (previous.version !== version) throw new Error("Conflict");
  const at = new Date().toISOString();
- const next: BookingSettings = {version: version + 1, updatedAt: at, choice, audit: [{at, actor:"CMS administrator", previous: previous.choice, next: choice}, ...previous.audit].slice(0,30)};
+ const entry: Audit = {at, actor:"CMS administrator", previous: previous.choice, next: choice};
+ const next: BookingSettings = {version: version + 1, updatedAt: at, choice, audit: [entry, ...previous.audit].slice(0,30)};
  const tmp = path.join(dir, `.booking-settings.${randomBytes(8).toString("hex")}.tmp`);
  try { fs.writeFileSync(tmp, JSON.stringify(next)+"\n", {mode:0o600, flag:"wx"}); fs.renameSync(tmp, path.join(dir,"booking-settings.json")); }
  finally { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); }
@@ -48,13 +49,14 @@ export function effectiveBookingSettings(env: Readonly<Record<string,string | un
  const ceiling = websiteBookingPolicy(env);
  // Next embeds this public value in the client bundle at build time.
  const buildGateway = process.env.NEXT_PUBLIC_PAYMENT_GATEWAY;
- if (env === process.env && env.WEBSITE_BOOKINGS_ENABLED === "mock" && buildGateway !== "mock") {
+ if ((env.WEBSITE_BOOKINGS_ENABLED === "true" && (env.NEXT_PUBLIC_PAYMENT_GATEWAY !== "paymob" || (env === process.env && buildGateway !== "paymob"))) ||
+     (env.WEBSITE_BOOKINGS_ENABLED === "mock" && (env.NEXT_PUBLIC_PAYMENT_GATEWAY !== "mock" || (env === process.env && buildGateway !== "mock")))) {
   for (const key of bookingProducts) ceiling[key] = false;
  }
  let settings: BookingSettings;
  try { settings = readBookingSettings(); } catch { return {policy: Object.fromEntries(bookingProducts.map(k=>[k,false])) as Record<WebsiteProduct,boolean>, mode:"closed" as const, error:true}; }
  const choice = settings.choice;
- const allowedMode = !choice ? true : choice.mode === "mock" ? env.WEBSITE_BOOKINGS_ENABLED === "mock" && env.NEXT_PUBLIC_PAYMENT_GATEWAY === "mock" : choice.mode === "live" ? env.WEBSITE_BOOKINGS_ENABLED === "true" && env.NEXT_PUBLIC_PAYMENT_GATEWAY !== "mock" && (env !== process.env || buildGateway !== "mock") : false;
+ const allowedMode = !choice ? true : choice.mode === "mock" ? env.WEBSITE_BOOKINGS_ENABLED === "mock" && env.NEXT_PUBLIC_PAYMENT_GATEWAY === "mock" : choice.mode === "live" ? env.WEBSITE_BOOKINGS_ENABLED === "true" && env.NEXT_PUBLIC_PAYMENT_GATEWAY === "paymob" && (env !== process.env || buildGateway === "paymob") : false;
  const policy = Object.fromEntries(bookingProducts.map(k=>[k, ceiling[k] && allowedMode && (!choice || choice.products[k])])) as Record<WebsiteProduct,boolean>;
  const mode = !allowedMode || !Object.values(policy).some(Boolean) ? "closed" : choice?.mode ?? (env.WEBSITE_BOOKINGS_ENABLED === "mock" ? "mock" : "live");
  return {policy, mode, error:false};

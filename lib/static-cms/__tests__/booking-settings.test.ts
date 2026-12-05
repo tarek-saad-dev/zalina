@@ -15,5 +15,10 @@ describe("CMS booking settings",()=>{
  it.each(bookingProducts)("restricts %s independently",product=>{const c=choice();c.products[product]=false;saveBookingSettings(0,c,false);const policy=effectiveBookingSettings(env).policy;expect(policy[product]).toBe(false);for(const other of bookingProducts.filter(k=>k!==product))expect(policy[other]).toBe(true);});
  it("enforces environment ceiling and gateway mismatch",()=>{saveBookingSettings(0,choice(),false);expect(Object.values(effectiveBookingSettings({...env,WEBSITE_BOOKINGS_ENABLED:"false"}).policy).every(x=>!x)).toBe(true);expect(Object.values(effectiveBookingSettings({...env,NEXT_PUBLIC_PAYMENT_GATEWAY:"paymob"}).policy).every(x=>!x)).toBe(true);expect(effectiveBookingSettings({...env,WEBSITE_BOOKING_EVENTS_ENABLED:"invalid"}).policy.event).toBe(false);});
  it("requires explicit live confirmation and fails closed on corruption",()=>{expect(()=>saveBookingSettings(0,{...choice(),mode:"live"},false)).toThrow();fs.writeFileSync(path.join(dir,"booking-settings.json"),"invalid");expect(effectiveBookingSettings(env).mode).toBe("closed");});
+ it("rejects malformed mode and confirmation without writing",()=>{
+  expect(()=>saveBookingSettings(0,{...choice(),mode:["mock"]},false)).toThrow("Invalid settings");
+  expect(()=>saveBookingSettings(0,choice(),"false")).toThrow("Invalid settings");
+  expect(readBookingSettings().version).toBe(0);
+ });
  it("resets to environment defaults",()=>{saveBookingSettings(0,choice(),false);saveBookingSettings(1,null,false);expect(readBookingSettings().choice).toBeNull();expect(effectiveBookingSettings(env).policy.event).toBe(true);});
 });

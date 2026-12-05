@@ -1,5 +1,4 @@
 import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
-import { websiteBookingPolicy, websiteMockBookingsEnabled } from "@/lib/api/website-booking-sales";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { getWeddings } from "@/lib/api";
@@ -48,6 +47,7 @@ export default async function WeddingsPage({ params }: Props) {
     );
   }
 
+  const snapshot = effectiveBookingSettings();
   let packages: Awaited<ReturnType<typeof getWeddings>> = [];
   try {
     packages = await getWeddings(locale);
@@ -58,7 +58,7 @@ export default async function WeddingsPage({ params }: Props) {
   return (
     <HeroRevealGate>
       <main className="zones-page min-h-screen overflow-x-hidden">
-        <WeddingsPageClient packages={packages} bookingsEnabled={effectiveBookingSettings().policy.wedding} mockMode={effectiveBookingSettings().mode === "mock"} />
+        <WeddingsPageClient packages={packages} bookingsEnabled={snapshot.policy.wedding} mockMode={snapshot.mode === "mock"} />
         <LuxuryFooter />
       </main>
     </HeroRevealGate>

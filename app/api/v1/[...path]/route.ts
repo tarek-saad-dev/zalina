@@ -49,7 +49,8 @@ async function proxy(req: NextRequest, pathParts: string[]) {
     if (req.method !== "GET" && req.method !== "HEAD") {
       const body = await req.text();
       const runtimeEnv = process.env;
-      if (isWebsiteProductCreateBlocked(req.method, pathParts, body, effectiveBookingSettings().policy) || isWebsiteMockPaymentBlocked(req.method,pathParts,body, effectiveBookingSettings().mode === "mock" ? "mock" : runtimeEnv.WEBSITE_BOOKINGS_ENABLED, runtimeEnv.NEXT_PUBLIC_PAYMENT_GATEWAY)) {
+      const snapshot = effectiveBookingSettings();
+      if (isWebsiteProductCreateBlocked(req.method, pathParts, body, snapshot.policy) || isWebsiteMockPaymentBlocked(req.method,pathParts,body, snapshot.mode === "mock" ? "mock" : runtimeEnv.WEBSITE_BOOKINGS_ENABLED, runtimeEnv.NEXT_PUBLIC_PAYMENT_GATEWAY)) {
         return NextResponse.json({ success: false, message: "Booking unavailable." }, { status: 403, headers: privacyHeaders });
       }
       init.body = body;

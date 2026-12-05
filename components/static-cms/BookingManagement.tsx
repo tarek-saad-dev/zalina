@@ -12,15 +12,16 @@ export function BookingManagement({arabic}:{arabic:boolean}) {
  useEffect(()=>{void load().catch(e=>setMessage(e.message));},[]);
  async function save(){
   if(!data || busy)return;
-  if(!reset && choice.mode==="live" && !window.confirm(t("تأكيد فتح الحجز المباشر؟","Confirm enabling live bookings?")))return;
+  if(((!reset && choice.mode==="live") || (reset && data.capabilities.live)) && !window.confirm(t("تأكيد فتح الحجز المباشر؟","Confirm enabling live bookings?")))return;
   setBusy(true);setMessage("");
-  try { const res=await fetch("/api/cms/booking-settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:data.settings.version,choice:reset?null:choice,confirmLive:!reset&&choice.mode==="live"})}); const result=await res.json(); if(!res.ok)throw new Error(res.status===409?t("تغيرت الإعدادات. أعد التحميل قبل الحفظ.","Settings changed. Reload before saving."):t("تعذر حفظ الإعدادات","Could not save settings")); setData(result);setMessage(t("تم حفظ إعدادات الحجز","Booking settings saved")); }
+  try { const res=await fetch("/api/cms/booking-settings",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:data.settings.version,choice:reset?null:choice,confirmLive:(!reset&&choice.mode==="live")||(reset&&data.capabilities.live)})}); const result=await res.json(); if(!res.ok)throw new Error(res.status===409?t("تغيرت الإعدادات. أعد التحميل قبل الحفظ.","Settings changed. Reload before saving."):t("تعذر حفظ الإعدادات","Could not save settings")); setData(result);setMessage(t("تم حفظ إعدادات الحجز","Booking settings saved")); }
   catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  }
  return <section className="mb-6 rounded-xl border border-[#D4AF37]/30 bg-[#17130F] p-5 space-y-4">
   <h2 className="text-xl">{t("إدارة الحجوزات","Booking Management")}</h2>
   <p className="text-sm text-white/70">{t("إعدادات الخادم تحدد الحد الأقصى. النشر والتوافر والأسعار يحددها النظام الخلفي. تغيير بوابة الدفع يتطلب إعداد المشغل وإعادة البناء.","Server settings set the maximum permitted access. Publication, availability and prices remain controlled by the backend. Changing the payment gateway requires operator configuration and a rebuild.")}</p>
   {message&&<p role="status">{message}</p>}
+  {!data && <button onClick={()=>void load().catch(e=>setMessage(e.message))} className="rounded border border-white/30 px-4 py-2">{t("إعادة تحميل","Reload")}</button>}
   {data&&<>
    <p>{t("الوضع المحفوظ","Saved requested mode")}: {data.settings.choice?.mode || t("إعدادات البيئة","Environment defaults")} · {t("الوضع الفعلي","Effective mode")}: {data.effective.mode}</p>
    <p className="text-sm text-white/60">{t("آخر حفظ","Last saved")}: {data.settings.updatedAt || "—"}</p>
