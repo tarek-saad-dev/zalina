@@ -18,7 +18,7 @@ export default async function EventPage({ params, searchParams }: { params: { lo
     const event = isPreview
       ? await getEventPreview("landing", token as string, params.locale)
       : await getEventEdition(params.slug, params.locale);
-    if (event && event.availability_state === ("feature_disabled" as string)) notFound();
+    if (event && "availability_state" in event && event.availability_state === ("feature_disabled" as string)) notFound();
     if (!isEventLanding(event) || event.slug !== params.slug) {
       if (isPreview) notFound();
       throw new Error("Invalid event edition response");
