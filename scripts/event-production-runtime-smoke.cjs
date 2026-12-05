@@ -69,8 +69,22 @@ const mode=async value=>assert.equal((await fetch(relay+'/__mode?value='+value,{
     await page.locator('.event-package-card').first().waitFor();
     assert.equal(await page.locator('.event-package-card').count(),data.packages.filter(p=>p.is_active).length);
     if(data.purchase_enabled&&av?.sales_enabled)await page.locator('.event-quantity-stepper input').first().waitFor({timeout:20000});
+    for(const pkg of data.packages.filter(p=>p.is_active)){
+      const card=page.locator('.event-package-card').filter({has:page.getByRole('heading',{name:locale==='ar'?pkg.name_ar:pkg.name_en,exact:true})});
+      assert.equal(await card.count(),1);
+      assert.ok((await card.locator('.event-package-price').innerText()).includes(pkg.website_price));
+      if(pkg.image_url===null)assert.equal(await card.locator('.event-package-image').count(),0);
+    }
     assert.deepEqual(errors,[]);
     await page.screenshot({path:'artifacts/event-production/live-'+locale+'-'+width+'.png',fullPage:true});
+    await page.goto(base+'/'+locale,{waitUntil:'domcontentloaded',timeout:60000});
+    const link=page.locator('.event-feature__secondary[href="/'+locale+'/events/'+actual+'"]');
+    await link.waitFor({state:'visible',timeout:30000});
+    await page.waitForFunction(()=>!document.querySelector('[data-zalina-loading-overlay]'),null,{timeout:30000});
+    await link.click();
+    await page.waitForURL('**/'+locale+'/events/'+actual);
+    await page.locator('.event-landing h1').waitFor();
+    assert.deepEqual(errors,[]);
     console.log('PASS live API '+locale+' '+width);
    }finally{await context.close();}
   }
