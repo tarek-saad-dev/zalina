@@ -55,16 +55,16 @@ async function isolated(browser, options = {}) {
         } else {
           const blocked = await page.evaluate(()=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=type=>parts.find(p=>p.type===type).value;return [get('year'),get('month'),get('day')].join('-')<'2026-12-01'?'2026-12-01':[get('year'),get('month'),get('day')].join('-');});
           await control({restrictedDates:[blocked]});
-          await card.click();
-          await page.locator('button[aria-label="'+blocked+'"][data-restriction-reason="EVENT_BOOKING_RESTRICTED"]').waitFor({state:'visible'});
-          assert.equal(await page.locator('button[aria-label="'+blocked+'"]').isDisabled(),true);
-          assert.equal((await counts()).create,0);
           if(mode==='mock'){
             assert.equal(await page.locator('.zalina-ticket-picker button').count(),3);
             assert.equal(await page.locator('[data-mock-booking-notice]').count(),1);
             const payStatus=await page.evaluate(async()=> (await fetch('/api/v1/bookings/FIXTURE-1/pay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gateway:'paymob'})})).status);
             assert.equal(payStatus,403);
           }
+          await card.click();
+          await page.locator('button[aria-label="'+blocked+'"][data-restriction-reason="EVENT_BOOKING_RESTRICTED"]').waitFor({state:'visible'});
+          assert.equal(await page.locator('button[aria-label="'+blocked+'"]').isDisabled(),true);
+          assert.equal((await counts()).create,0);
           const dates = page.locator('button[aria-label^="20"]:not([disabled])');
           await dates.first().waitFor();
           await page.getByText(ar?'المرصد — التاريخ والضيوف':'Observatory — Date & Guests',{exact:true}).waitFor();

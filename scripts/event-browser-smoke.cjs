@@ -22,6 +22,11 @@ const artifacts = 'artifacts/event-browser';
         const visible = locator => locator.waitFor({state:'visible', timeout:90000});
         try {
           await goto('/events/fixture');
+          if (process.env.WEBSITE_BOOKINGS_ENABLED === 'mock') {
+            await visible(page.locator('[data-mock-booking-notice]'));
+            const status = await page.evaluate(async () => (await fetch('/api/v1/bookings/FIXTURE-NOT-CREATED/pay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gateway:'paymob'})})).status);
+            assert.equal(status,403,'Mock mode must reject Paymob at the website proxy');
+          }
           await visible(page.getByRole('heading', {name: ar ? 'فعالية تجريبية' : 'Fixture event', exact:true}));
           assert.equal(await page.locator('html').getAttribute('dir'), ar ? 'rtl' : 'ltr');
           await visible(page.locator('input[type=number]').first());
