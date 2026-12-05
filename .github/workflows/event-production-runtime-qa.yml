@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   production-runtime:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/issue-58'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/issue-58' || github.head_ref == 'codex/issue-62')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -14,6 +14,7 @@ jobs:
       NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:4188
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
       NEXT_PUBLIC_PAYMENT_GATEWAY: mock
+      WEBSITE_BOOKINGS_ENABLED: "true"
       OBSERVATORY_SALES_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4

@@ -14,7 +14,7 @@ import { EventSchedule, getEventSchedule } from "./EventSchedule";
 import { EventCountdown } from "./EventCountdown";
 import { EventGallery } from "./EventGallery";
 
-export function EventLanding({ event, locale, preview }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean }) {
+export function EventLanding({ event, locale, preview, bookingsEnabled = true }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean; bookingsEnabled?: boolean }) {
   const pageRef = useRef<HTMLElement>(null);
   useEventLandingMotion(pageRef, event.slug);
   const ar = locale === "ar";
@@ -36,7 +36,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
   const capacity = availability ? availability.remaining_guest_capacity : full ? event.remaining_guest_capacity : null;
   const unlimited = availability ? availability.unlimited === true : full && event.unlimited === true;
   const supportedDate = full && event.schedule_meta?.visit_date_required !== true && event.schedule_meta?.is_multi_day !== true;
-  const allowed = full && supportedDate && !preview && !disabled && event.public_sales_enabled === true && eventCanPurchase(event) && availability?.sales_enabled === true && availability.availability_state === "booking_open";
+  const allowed = bookingsEnabled && full && supportedDate && !preview && !disabled && event.public_sales_enabled === true && eventCanPurchase(event) && availability?.sales_enabled === true && availability.availability_state === "booking_open";
   const valid = allowed && eventQuantitiesValid(packages.map(p => ({ ...p, is_purchasable: p.is_active === true && p.is_purchasable === true })), quantities, capacity, unlimited);
   const [retryUntil, setRetryUntil] = useState(0);
   const [clock, setClock] = useState(Date.now());
@@ -64,7 +64,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
     catch (error) { if (error instanceof ApiError && error.status === 429) { const value = error.retryAfter; const seconds = value && /^\d+$/.test(value) ? Number(value) * 1000 : value ? Date.parse(value) - Date.now() : 30000; retryDeadline.current = Date.now() + Math.min(300000, Math.max(1000, Number.isFinite(seconds) ? seconds : 30000)); setRetryUntil(retryDeadline.current); setClock(Date.now()); } setAvailability(null); setMessage(ar ? "تعذر تحديث التوافر. يرجى المحاولة لاحقاً." : "Unable to refresh availability. Please try again later."); return null; }
     finally { availabilityFlight.current = false; setRefreshing(false); }
   }
-  useEffect(() => { if (full && !preview && event.purchase_enabled) void refreshAvailability(); }, [event.slug, locale, preview]);
+  useEffect(() => { if (bookingsEnabled && full && !preview && event.purchase_enabled) void refreshAvailability(); }, [event.slug, locale, preview, bookingsEnabled]);
   const estimate = eventEstimate(packages.map(p => ({ website_price: p.website_price, quantity: quantities[p.id] || 0 })));
   const guests = packages.reduce((sum, p) => sum + (quantities[p.id] || 0) * p.guests_per_package, 0);
   const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
@@ -121,7 +121,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
   const description = full ? (ar ? event.description_ar : event.description_en) : null;
   const selected = packages.filter(p => (quantities[p.id] || 0) > 0);
   const hasSelection = Object.values(quantities).some(q => q > 0);
-  const canShowBooking = full && supportedDate && !preview && !disabled && event.public_sales_enabled && eventCanPurchase(event);
+  const canShowBooking = bookingsEnabled && full && supportedDate && !preview && !disabled && event.public_sales_enabled && eventCanPurchase(event);
   const resolvedDay = full ? event.schedule_meta?.resolved_visit_date ?? event.schedule_meta?.event_start_date : null;
   const localizedDay = full && (event.event_starts_at || resolvedDay) ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(event.event_starts_at || `${resolvedDay}T12:00:00Z`)) : null;
   const time = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
@@ -141,7 +141,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
           {preview && <p className="event-preview-notice">{ar ? "معاينة فقط — الحجز غير متاح" : "Preview only — booking is disabled"}</p>}
           <div className="event-landing-hero__copy">
             <div className="event-poster-kicker"><span aria-hidden="true"/><Sparkles size={16} aria-hidden="true"/>{ar ? "فعاليات زالينا" : "ZALINA · EVENTS"}<span aria-hidden="true"/></div>
-            <p role="status" className="event-landing-status"><span className="event-poster-status-dot" aria-hidden="true"/>{labels[event.availability_state]}</p>
+            <p role="status" className="event-landing-status"><span className="event-poster-status-dot" aria-hidden="true"/>{!bookingsEnabled && event.availability_state === "booking_open" ? (ar ? "الحجز قريبًا" : "Booking coming soon") : labels[event.availability_state]}</p>
             <div className="event-poster-title-mask"><h1 aria-label={title}>{title.split(/(\b20\d{2}\b)/g).map((part,index)=> /^20\d{2}$/.test(part) ? <em key={index}>{part}</em> : part)}</h1></div>
             <div className="event-poster-rule" aria-hidden="true"><span/><i/><span/></div>
             {full && <>
@@ -217,7 +217,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
                 </article>;
               })}
               {!packages.some(p => p.is_active) && <p className="event-empty-selection">{ar ? "لا توجد باقات متاحة للعرض حالياً." : "There are no packages to display at the moment."}</p>}
-              {!preview && event.purchase_enabled && !availability && <button type="button" disabled={refreshing || clock < retryUntil} onClick={() => void refreshAvailability()} className="event-availability-refresh">{ar ? "تحديث التوافر" : "Refresh availability"}</button>}
+              {bookingsEnabled && !preview && event.purchase_enabled && !availability && <button type="button" disabled={refreshing || clock < retryUntil} onClick={() => void refreshAvailability()} className="event-availability-refresh">{ar ? "تحديث التوافر" : "Refresh availability"}</button>}
             </div>
             {allowed && <aside id="event-order-summary" className="event-order-panel" aria-label={ar ? "ملخص الحجز" : "Booking summary"}>
               <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "حجزك" : "Your reservation"}</div>

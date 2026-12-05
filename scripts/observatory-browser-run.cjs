@@ -16,7 +16,7 @@ Object.assign(env,{NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_API_BASE_URL:fixture,
 const guard = resolve(__dirname,'observatory-loopback-only.cjs');
 function launch(args,name,mode,ipc=false) {
   const fd = openSync(resolve(evidence,name+'.log'),'w');
-  const childEnv = {...env,OBSERVATORY_SALES_ENABLED:mode === 'enabled' ? 'true' : 'false'};
+  const childEnv = {...env,WEBSITE_BOOKINGS_ENABLED:mode === 'closed' ? 'false' : 'true',OBSERVATORY_SALES_ENABLED:mode === 'enabled' || mode === 'closed' ? 'true' : 'false'};
   if (!ipc) childEnv.NODE_OPTIONS = '--require='+JSON.stringify(guard);
   let child;
   try {
@@ -73,7 +73,7 @@ async function main() {
   const prove=async response=>(await response.json()).data?.fixture_nonce===nonce;
   try {
     await waitFor(fixture+'/api/v1/observatory',prove,[mock]);
-    for(const mode of ['disabled','enabled']) {
+    for(const mode of ['closed','disabled','enabled']) {
       if(interrupted) throw new Error('QA interrupted');
       await requireFree(3000);
       const app=launch([resolve(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port','3000'],'next-'+mode,mode);

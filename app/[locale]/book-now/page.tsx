@@ -1,3 +1,5 @@
+import { websiteBookingsEnabled } from "@/lib/api/website-booking-sales";
+import { BookingComingSoon } from "@/components/book-now/BookingComingSoon";
 import { setRequestLocale } from "next-intl/server";
 import { BookNowPage } from "@/components/book-now/BookNowPage";
 import { listAccommodationTypes } from "@/lib/api";
@@ -20,6 +22,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function BookNow({ params }: Props) {
   setRequestLocale(params.locale);
   const locale = localeFromParams(params.locale);
+  if (!websiteBookingsEnabled()) return <BookingComingSoon />;
   const accommodations = await listAccommodationTypes({ locale });
 
   const catalog = {
