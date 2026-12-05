@@ -90,8 +90,12 @@ describe("Event screen acceptance", () => {
     expect(rows[0].findByType("p").findAllByType("br")).toHaveLength(0);
     expect(rows[1].findByType("p").findAllByType("br")).toHaveLength(1);
     const long=new Intl.DateTimeFormat(ar?"ar-EG":"en-GB",{dateStyle:"long",timeZone:"Africa/Cairo"});
-    expect(rows[0].findByType("p").props.children[0]).toBe(long.format(new Date(start)));
-    expect(JSON.stringify(rows[1].findByType("p").props.children)).toContain(long.format(new Date(close)));
+    // React fragments carry Fiber owner references; inspect rendered host text, not element props.
+    const paragraphText = (index: number) => rows[index].findByType("p").children
+      .filter((child): child is string => typeof child === "string").join("");
+    expect(paragraphText(0)).toBe(long.format(new Date(start)));
+    expect(paragraphText(1)).toBe(long.format(new Date(start)) + (ar ? "حتى " : "Until ") + long.format(new Date(close)));
+    expect(paragraphText(1)).not.toMatch(/[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}/);
     expect(mocks.createBooking).not.toHaveBeenCalled();
   });
   it("allows only one availability refresh while a request is pending", async () => {
