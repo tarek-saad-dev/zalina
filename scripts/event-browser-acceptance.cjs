@@ -15,6 +15,35 @@ module.exports = async function acceptance(browser) {
   const absent = async locator => assert.equal(await locator.count(), 0);
   const fill = async () => { await page.locator('input[name=name]').fill('Test Fixture'); await page.locator('input[name=email]').fill('fixture@example.invalid'); await page.locator('input[name=phone]').fill('01000000000'); };
   try {
+    // Actual homepage click, not just an isolated deep link. The archived fixture
+    // matches the sparse production response (no packages/gallery/dates).
+    for (const locale of ['en','ar']) for (const state of ['booking_open','archived']) {
+      await control({ announcement:'card', state });
+      const errors=[];
+      const onError=error=>errors.push(error.message);
+      page.on('pageerror',onError);
+      try {
+        await page.goto('http://127.0.0.1:3000/'+locale,{waitUntil:'domcontentloaded',timeout:90000});
+        await page.locator('[data-event-announcement="card"]').waitFor({state:'visible',timeout:90000});
+        await page.waitForFunction(()=>!document.querySelector('[data-zalina-loading-overlay]'),null,{timeout:30000});
+        await page.evaluate(()=>{window.__eventNavigationProbe=true;});
+        const link=page.locator('.event-feature__secondary');
+        assert.equal(await link.getAttribute('href'),'/'+locale+'/events/fixture');
+        await link.click({timeout:30000});
+        await page.waitForURL('**/'+locale+'/events/fixture',{timeout:90000});
+        await page.locator('.event-landing h1').waitFor({state:'visible',timeout:90000});
+        await page.waitForFunction(()=>document.querySelector('.event-landing')?.getAttribute('data-event-hero-ready')==='true',null,{timeout:30000});
+        assert.equal(await page.evaluate(()=>window.__eventNavigationProbe),undefined,'Event CTA must load a fresh document');
+        if(state==='archived') {
+          await text(locale==='ar'?'انتهت الفعالية':'Event archived').waitFor({state:'visible'});
+          assert.equal(await page.locator('.event-booking-form').count(),0);
+        }
+        assert.deepEqual(errors,[]);
+        assert.equal((await counts()).create,0);
+        assert.equal((await counts()).pay,0);
+        console.log('PASS featured event document navigation '+locale+' '+state);
+      } finally { page.off('pageerror',onError); }
+    }
     for (const [mode, title] of [['none', null], ['card', 'Fixture announcement'], ['banner', 'Replacement banner'], ['none', null]]) {
       await control({ announcement: mode, title: title || undefined });
       await goto('/');

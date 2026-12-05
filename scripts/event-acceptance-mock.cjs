@@ -36,7 +36,7 @@ http.createServer((req, res) => {
   if (req.method === 'GET' && path === '/api/v1/events/editions/fixture') {
     if (control.state === 'draft' || control.state === 'feature_disabled') return send(res, 404, null);
     const state = control.state || 'booking_open';
-    if (state === 'archived' || state === 'cancelled') return send(res, 200, { availability_state: state, slug: edition.slug, event_edition_id: 1, name_en: edition.name_en, name_ar: edition.name_ar, is_cancelled: state === 'cancelled', public_sales_enabled: true, purchase_enabled: false, packages });
+    if (state === 'archived' || state === 'cancelled') return send(res, 200, { availability_state: state, slug: edition.slug, event_edition_id: 1, name_en: edition.name_en, name_ar: edition.name_ar, is_cancelled: state === 'cancelled', public_sales_enabled: false, purchase_enabled: false });
     return send(res, 200, { ...edition, availability_state: state, purchase_enabled: state === 'booking_open' });
   }
   if (req.method === 'GET' && path === '/api/v1/events/editions/fixture/availability') {
