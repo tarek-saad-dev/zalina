@@ -34,8 +34,10 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
     return { ...p, ...(matches.length === 1 ? matches[0] : {}), is_purchasable: p.is_purchasable === true && matches.length === 1 && matches[0].is_purchasable === true };
   }) : [];
   const capacity = availability ? availability.remaining_guest_capacity : full ? event.remaining_guest_capacity : null;
-  const allowed = full && !preview && !disabled && event.public_sales_enabled === true && eventCanPurchase(event) && availability?.sales_enabled === true && availability.availability_state === "booking_open";
-  const valid = allowed && eventQuantitiesValid(packages.map(p => ({ ...p, is_purchasable: p.is_active === true && p.is_purchasable === true })), quantities, capacity);
+  const unlimited = availability ? availability.unlimited === true : full && event.unlimited === true;
+  const supportedDate = full && event.schedule_meta?.visit_date_required !== true && event.schedule_meta?.is_multi_day !== true;
+  const allowed = full && supportedDate && !preview && !disabled && event.public_sales_enabled === true && eventCanPurchase(event) && availability?.sales_enabled === true && availability.availability_state === "booking_open";
+  const valid = allowed && eventQuantitiesValid(packages.map(p => ({ ...p, is_purchasable: p.is_active === true && p.is_purchasable === true })), quantities, capacity, unlimited);
   const [retryUntil, setRetryUntil] = useState(0);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => { if (retryUntil <= Date.now()) return; const timer = setTimeout(() => setClock(Date.now()), Math.max(0, retryUntil - Date.now()) + 20); return () => clearTimeout(timer); }, [retryUntil]);
@@ -65,7 +67,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
   useEffect(() => { if (full && !preview && event.purchase_enabled) void refreshAvailability(); }, [event.slug, locale, preview]);
   const estimate = eventEstimate(packages.map(p => ({ website_price: p.website_price, quantity: quantities[p.id] || 0 })));
   const guests = packages.reduce((sum, p) => sum + (quantities[p.id] || 0) * p.guests_per_package, 0);
-  const date = (value: string | null) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
+  const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!valid || inFlight.current) return;
@@ -75,7 +77,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
       const form = new FormData(e.currentTarget);
       const latest = await refreshAvailability();
       const latestPackages = packages.map(p => ({ ...p, ...(latest?.packages.find(a => a.id === p.id) ?? { is_purchasable: false }), is_purchasable: p.is_active === true && p.is_purchasable === true && latest?.packages.filter(a => a.id === p.id).length === 1 && latest?.packages.find(a => a.id === p.id)?.is_purchasable === true }));
-      if (!latest || latest.sales_enabled !== true || latest.availability_state !== "booking_open" || !eventQuantitiesValid(latestPackages, quantities, latest.remaining_guest_capacity)) { setMessage(ar ? "تغير التوافر. يرجى مراجعة اختيارك." : "Availability changed. Please review your selection."); return; }
+      if (!latest || latest.sales_enabled !== true || latest.availability_state !== "booking_open" || !eventQuantitiesValid(latestPackages, quantities, latest.remaining_guest_capacity, latest.unlimited === true)) { setMessage(ar ? "تغير التوافر. يرجى مراجعة اختيارك." : "Availability changed. Please review your selection."); return; }
       // Persist the uncertainty marker before the mutation; fail closed if storage is unavailable.
       sessionStorage.setItem(lockKey, "1");
       createStarted = true;
@@ -115,13 +117,14 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
   }
   const labels: Record<string, string> = ar ? { sales_not_open: "الحجز لم يفتح بعد", booking_open: "الحجز متاح", sold_out: "نفدت التذاكر", sales_closed: "أُغلق الحجز", archived: "انتهت الفعالية", cancelled: "أُلغيت الفعالية" } : { sales_not_open: "Sales have not opened", booking_open: "Booking open", sold_out: "Sold out", sales_closed: "Sales closed", archived: "Event archived", cancelled: "Event cancelled" };
   const cover = full ? eventMediaUrl(event.cover_url, preview) : null;
-  const gallery = full ? event.gallery.map(image => eventMediaUrl(image.url, preview)).filter((url): url is string => Boolean(url)) : [];
+  const gallery = full ? (event.gallery ?? []).map(image => eventMediaUrl(image.url, preview)).filter((url): url is string => Boolean(url)) : [];
   const description = full ? (ar ? event.description_ar : event.description_en) : null;
   const selected = packages.filter(p => (quantities[p.id] || 0) > 0);
   const hasSelection = Object.values(quantities).some(q => q > 0);
-  const canShowBooking = full && !preview && !disabled && event.public_sales_enabled && eventCanPurchase(event);
-  const localizedDay = full && event.event_starts_at ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(event.event_starts_at)) : null;
-  const time = (value: string | null) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
+  const canShowBooking = full && supportedDate && !preview && !disabled && event.public_sales_enabled && eventCanPurchase(event);
+  const resolvedDay = full ? event.schedule_meta?.resolved_visit_date ?? event.schedule_meta?.event_start_date : null;
+  const localizedDay = full && (event.event_starts_at || resolvedDay) ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(event.event_starts_at || `${resolvedDay}T12:00:00Z`)) : null;
+  const time = (value: string | null | undefined) => value ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Cairo" }).format(new Date(value)) : "";
   const title = ar ? event.name_ar : event.name_en;
   const schedule = full ? getEventSchedule(event, ar) : [];
   const changeQuantity = (id: number, value: number) => setQuantities(previous => ({ ...previous, [id]: value }));
@@ -158,7 +161,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
       {uncertain && <div className="event-landing-container event-landing-alert" role="alert">{ar ? "قد يكون الحجز قد أُنشئ. تواصل معنا قبل إعادة المحاولة." : "A booking may have been created. Contact us before trying again."}</div>}
       {full && <div className="event-landing-container event-landing-body">
         {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(schedule.length?[{id:"event-schedule-title",label:ar?"المواعيد":"Schedule"}]:[]),...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}</nav>}
-        {!preview && <EventCountdown startsAt={event.event_starts_at} ar={ar}/>}
+        {!preview && <EventCountdown startsAt={event.event_starts_at ?? null} ar={ar}/>}
         <section data-event-reveal className="event-overview" aria-labelledby="event-overview-title">
           <div className="event-overview__copy">
             <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "التجربة" : "The experience"}</div>
@@ -167,7 +170,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
             {description && <p>{description}</p>}
           </div>
           <div className="event-info-panel"><div className="event-panel-kicker"><Sparkles size={14} aria-hidden="true"/>{ar ? "تفاصيل الأمسية" : "Event details"}</div>
-            <div className="event-info-row"><CalendarDays aria-hidden="true"/><div><strong>{ar ? "موعد الفعالية" : "Event schedule"}</strong><p>{event.event_starts_at ? date(event.event_starts_at) : (ar ? "لم يحدد بعد" : "To be announced")}{event.event_ends_at && <><br/>{ar ? "حتى " : "Until "}{date(event.event_ends_at)}</>}</p></div></div>
+            <div className="event-info-row"><CalendarDays aria-hidden="true"/><div><strong>{ar ? "موعد الفعالية" : "Event schedule"}</strong><p>{event.event_starts_at ? date(event.event_starts_at) : (localizedDay ?? (ar ? "لم يحدد بعد" : "To be announced"))}{event.event_ends_at && <><br/>{ar ? "حتى " : "Until "}{date(event.event_ends_at)}</>}</p></div></div>
             {event.admission_opens_at && <div className="event-info-row"><Clock3 aria-hidden="true"/><div><strong>{ar ? "الدخول" : "Admission"}</strong><p>{date(event.admission_opens_at)}{event.admission_closes_at && <><br/>{ar ? "حتى " : "Until "}{date(event.admission_closes_at)}</>}</p></div></div>}
             <div className="event-info-row"><MapPin aria-hidden="true"/><div><strong>{ar ? "المكان" : "Location"}</strong><p>{ar ? "قرية زالينا العربية، الأقصر، مصر" : "Zalina Arabian Village, Luxor, Egypt"}</p></div></div>
           </div>
@@ -190,7 +193,7 @@ export function EventLanding({ event, locale, preview }: { event: EventEdition |
                 const name = ar ? p.name_ar : p.name_en;
                 const image = eventMediaUrl(p.image_url, preview);
                 const quantity = quantities[p.id] || 0;
-                const nextValid = eventQuantitiesValid(packages.map(item => ({ ...item, is_purchasable: item.is_active && item.is_purchasable })), { ...quantities, [p.id]: quantity + 1 }, capacity);
+                const nextValid = eventQuantitiesValid(packages.map(item => ({ ...item, is_purchasable: item.is_active && item.is_purchasable })), { ...quantities, [p.id]: quantity + 1 }, capacity, unlimited);
                 const canSelect = allowed && (p.is_purchasable || quantity > 0);
                 return <article data-event-reveal key={p.id} className={`event-package-card${quantity > 0 ? " event-package-card--selected" : ""}${image ? " event-package-card--media" : ""}`}>
                   {image && <div className="event-package-image"><img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/></div>}
