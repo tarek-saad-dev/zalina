@@ -53,7 +53,7 @@ describe("real calendar restriction controls",()=>{
     vi.stubGlobal("document",new EventTarget());
     const onChange=vi.fn();
     await act(async()=>{rendered=create(React.createElement(WeddingDatePicker,{id:"date",value:"2099-12-30",locale,onChange,fieldStyle:{}}));});
-    await act(async()=>{rendered!.root.findByProps({id:"date"}).props.onClick();});
+    await act(async()=>{rendered!.root.findAllByType("button").find(node=>node.props.id==="date")!.props.onClick();});
     const blocked=rendered!.root.findByProps({"data-restriction-reason":"EVENT_BOOKING_RESTRICTED"});
     expect(blocked.props.disabled).toBe(true);
     act(()=>blocked.props.onClick());

@@ -38,3 +38,17 @@ jobs:
           name: observatory-browser-evidence
           path: artifacts/observatory-browser/
           retention-days: 3
+
+  backend-readonly-contract:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/issue-66'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify public restrictions dependency (GET only)
+        run: node scripts/booking-restrictions-readonly-contract.cjs
