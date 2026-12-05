@@ -25,6 +25,7 @@ export interface UseBookingCheckoutOptions {
   dayUsePricePerGuest?: number | null;
   locale?: string;
   onBubbleConflict?: (bookingMessage: string) => void;
+  onEventRestriction?: (message: string) => void;
   onExpired?: () => void;
 }
 
@@ -38,6 +39,7 @@ export function useBookingCheckout({
   dayUsePricePerGuest,
   locale,
   onBubbleConflict,
+  onEventRestriction,
   onExpired,
 }: UseBookingCheckoutOptions) {
   const tCheckout = useTranslations("bookNow.checkout");
@@ -85,6 +87,8 @@ export function useBookingCheckout({
     createInitialCheckoutState
   );
 
+  const onRestrictionRef = useRef(onEventRestriction);
+  onRestrictionRef.current = onEventRestriction;
   const onConflictRef = useRef(onBubbleConflict);
   onConflictRef.current = onBubbleConflict;
   const onExpiredRef = useRef(onExpired);
@@ -97,6 +101,7 @@ export function useBookingCheckout({
     runnerRef.current = new BookingCheckoutRunner({
       onStateChange: (next) => setCheckout({ ...next }),
       onBubbleConflict: (message) => onConflictRef.current?.(message),
+      onEventRestriction: (message) => onRestrictionRef.current?.(message),
       navigate: (url, bookingRef) => {
         if (typeof window === "undefined") return;
         if (bookingRef) {

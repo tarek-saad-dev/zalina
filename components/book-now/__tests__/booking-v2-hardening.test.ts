@@ -537,10 +537,10 @@ describe("PAYMENT / STATUS hardening", () => {
 });
 
 describe("timezone / midnight date-only", () => {
-  it("todayIsoDate uses local calendar components", () => {
-    const localMidnight = new Date(2026, 7, 13, 0, 5, 0); // Aug 13 local
+  it("todayIsoDate uses Cairo calendar components", () => {
+    const localMidnight = new Date("2026-08-12T21:05:00Z"); // Aug 13 Cairo
     expect(todayIsoDate(localMidnight)).toBe("2026-08-13");
-    const justBeforeMidnight = new Date(2026, 7, 13, 23, 59, 0);
+    const justBeforeMidnight = new Date("2026-08-13T20:59:00Z");
     expect(todayIsoDate(justBeforeMidnight)).toBe("2026-08-13");
   });
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { verifyRestrictionRange, occupiedNightRange, restrictionMessage } from "@/lib/api/booking-restrictions";
 import { dayUseProductToSettings } from "@/lib/api";
 import { useBookingState, type BookingCatalog } from "./useBookingState";
 import { BookingProgress } from "./BookingProgress";
@@ -95,6 +96,9 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   const productSelectionValid = state.productType !== "day_use" ||
     state.dayUse.productId == null || selectedDayUseProduct != null;
 
+  const [restrictionNotice,setRestrictionNotice]=useState("");
+  const [checkingDates,setCheckingDates]=useState(false);
+  const dateFlight=useRef(false);
   const operationLocked = useRef(false);
   const checkingObservatory = useRef(false);
 
@@ -145,6 +149,19 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     ]
   );
 
+  const returnToDates = useCallback((message:string)=>{
+    setRestrictionNotice(message);
+    if(state.productType==="bubble_stay"){
+      setBubbleStayDates({checkIn:null,checkOut:null});
+      clearBubbleSelections();
+      invalidateAll();
+      jumpToStepId("dates_guests");
+    }else{
+      setVisitDate(null);
+      jumpToStepId("date_guests");
+    }
+  },[state.productType,setBubbleStayDates,clearBubbleSelections,invalidateAll,jumpToStepId,setVisitDate]);
+
   const {
     checkout,
     reserveAndPay,
@@ -159,6 +176,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     dayUsePricePerGuest: state.productType === "observatory" ? parseMoney(observatory?.price_per_guest) : dayUsePrice == null ? null : dayUsePrice + lanternPrice,
     locale,
     onBubbleConflict: handleBubbleConflict,
+    onEventRestriction: returnToDates,
   });
 
   operationLocked.current = isBusy || operationLocked.current && checkingObservatory.current;
@@ -210,9 +228,11 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     scrollToBookingTop();
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (hasActiveHold || isBusy || checkingObservatory.current || !productSelectionValid) return;
     if (proceed) {
+      if (dateFlight.current) return;
+      if (["date_guests","dates_guests"].includes(currentStep.id) && !await verifyDates()) return;
       nextStep();
       scrollToBookingTop();
     }
@@ -236,9 +256,26 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
 
 
   const [checkingPrice, setCheckingPrice] = useState(false);
-  const interactionBusy = isBusy || checkingPrice;
+  const interactionBusy = isBusy || checkingPrice || checkingDates;
   const latestState = useRef(state);
   latestState.current = state;
+  const verifyDates = async () => {
+    if(dateFlight.current) return false;
+    const intent=latestState.current;
+    const product=intent.productType;
+    if(product!=="day_use"&&product!=="observatory"&&product!=="bubble_stay")return false;
+    dateFlight.current=true;setCheckingDates(true);setRestrictionNotice("");
+    try{
+      const range=product==="bubble_stay" ? occupiedNightRange(intent.bubbleStay.checkIn!,intent.bubbleStay.checkOut!) : {from:intent.dayUse.visitDate!,to:intent.dayUse.visitDate!};
+      const blocked=await verifyRestrictionRange(product,range.from,range.to,locale);
+      if(latestState.current!==intent)return false;
+      if(blocked.length){returnToDates(product==="bubble_stay"?restrictionMessage(locale,true):blocked[0].message||restrictionMessage(locale));return false;}
+      return true;
+    }catch{
+      if(latestState.current===intent)setRestrictionNotice(locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again.");
+      return false;
+    }finally{dateFlight.current=false;setCheckingDates(false);}
+  };
   const [quoteChange, setQuoteChange] = useState<{ oldPrice: string; oldCurrency: string; newPrice: string; newCurrency: string } | null>(null);
   const [supportConfirmed, setSupportConfirmed] = useState(false);
   const supportSnapshot = useRef<string | null>(null);
@@ -262,13 +299,14 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     }
   };
   const handleCheckoutCta = async () => {
-    if (checkingObservatory.current || isBusy) return;
+    if (checkingObservatory.current || isBusy || dateFlight.current) return;
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
       void retryPayment();
       return;
     }
+    if (!checkout.booking && state.productType !== "observatory" && !await verifyDates()) return;
     if (!checkout.booking && state.productType === "observatory") {
       if (checkingObservatory.current) return;
       checkingObservatory.current = true;
@@ -282,7 +320,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
           setQuoteChange({ oldPrice: observatory.price_per_guest, oldCurrency: observatory.currency, newPrice: fresh.price_per_guest, newCurrency: fresh.currency });
           return;
         }
-        if (quoteChange) return;
+        if (quoteChange || !await verifyDates() || latestState.current !== intent) return;
         await reserveAndPay();
       } finally { checkingObservatory.current = false; operationLocked.current = false; setCheckingPrice(false); }
       return;
@@ -386,6 +424,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                   </div>
                 )}
                 <fieldset disabled={interactionBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+                {restrictionNotice && <p role="alert" className="mb-4 text-sm text-[#e7c990]">{restrictionNotice}</p>}
                 <StepShell
                   state={state}
                   currentStep={currentStep}

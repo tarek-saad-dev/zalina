@@ -19,6 +19,7 @@ import {
   type CheckoutPhase,
   type CheckoutState,
 } from "./checkoutTypes";
+import { isEventRestrictionError, restrictionMessage } from "@/lib/api/booking-restrictions";
 import { OBSERVATORY_LOCK, OBSERVATORY_MARKER, readObservatoryMarker } from "./observatoryRecovery";
 import { prepareBookingPayload } from "./prepareBookingPayload";
 import { resolvePaymentGateway } from "./paymentGateway";
@@ -114,6 +115,7 @@ export function mapCreateError(
   copy: CheckoutCopy = DEFAULT_CHECKOUT_COPY
 ): CheckoutError {
   if (err instanceof ApiError) {
+    if (isEventRestrictionError(err)) return {message:err.message, status:409, fieldErrors:err.errors, kind:"event_restriction"};
     if (err.status === 409) {
       return {
         message: err.message || copy.conflict,
@@ -261,6 +263,7 @@ export interface CheckoutRunnerDeps {
   persist?: (booking: ApiBooking) => void;
   navigate?: (url: string, bookingReference?: string) => void;
   onBubbleConflict?: (message: string) => void;
+  onEventRestriction?: (message: string) => void;
   copy?: CheckoutCopy;
   translateValidation?: ValidationIssueTranslator;
 }
@@ -466,7 +469,19 @@ export class BookingCheckoutRunner {
       return booking;
     } catch (err) {
       this.inFlight = false;
-      const mapped = observatory
+      const restricted = isEventRestrictionError(err) && this.state.booking == null;
+      let safelyRejected = restricted;
+      if (restricted && observatory) {
+        // Only release our exact marker while the original Web Lock is held.
+        try {
+          if (!attemptMarker || window.localStorage.getItem(key)!==attemptMarker) throw new Error("Marker changed");
+          window.localStorage.removeItem(key);
+          if (window.localStorage.getItem(key)!==null) throw new Error("Marker not cleared");
+        } catch { safelyRejected=false; }
+      }
+      const mapped: CheckoutError = safelyRejected && restricted
+        ? {message:err.message.trim() || restrictionMessage(locale??"en",wizard.productType==="bubble_stay"),status:409,fieldErrors:err.errors,kind:"event_restriction"}
+        : observatory
         ? { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" as const }
         : mapCreateError(err, this.copy);
       this.state = {
@@ -476,6 +491,7 @@ export class BookingCheckoutRunner {
         error: mapped,
         statusMessage: null,
       };
+      if (mapped.kind === "event_restriction") this.deps.onEventRestriction?.(mapped.message);
       if (mapped.kind === "conflict" && wizard.productType === "bubble_stay") {
         this.deps.onBubbleConflict?.(mapped.message);
       }

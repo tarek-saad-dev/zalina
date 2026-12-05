@@ -16,6 +16,7 @@ import {
   mapCreateError,
   mapPaymentError,
 } from "@/components/book-now/bookingCheckoutRunner";
+import { restrictionMessage, isEventRestrictionError } from "@/lib/api/booking-restrictions";
 import type { CheckoutError } from "@/components/book-now/checkoutTypes";
 import { resolvePaymentGateway } from "@/components/book-now/paymentGateway";
 import {
@@ -105,6 +106,7 @@ export async function runWeddingCheckout(input: {
   /** When set, skip create and only (re)start payment for this hold. */
   existingBooking?: ApiBooking | null;
   createWedding?: typeof createWeddingBooking;
+  verifyDates?: () => Promise<boolean>;
   pay?: typeof initiatePayment;
   navigate?: typeof navigateAfterPaymentInitiation;
 }): Promise<WeddingCheckoutResult | WeddingCheckoutFailure> {
@@ -119,6 +121,7 @@ export async function runWeddingCheckout(input: {
 
   try {
     if (!booking) {
+      if(input.verifyDates && !await input.verifyDates()) return {ok:false,booking:null,error:{kind:"event_restriction",status:null,message:restrictionMessage(input.locale??"en")}};
       booking = await create(input.payload, input.locale);
       savePendingPaymentBooking(booking);
     } else {
@@ -135,6 +138,7 @@ export async function runWeddingCheckout(input: {
   } catch (err) {
     const mapped =
       booking == null ? mapCreateError(err) : mapPaymentError(err);
+    if(!booking && isEventRestrictionError(err)) return {ok:false,booking:null,error:{...mapped,message:err.message.trim()||restrictionMessage(input.locale??"en"),kind:"event_restriction"}};
 
     if (
       err instanceof ApiError &&

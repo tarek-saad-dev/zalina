@@ -25,6 +25,7 @@ import {
 import { useBookingLocale } from "@/components/book-now/useBookingLocale";
 import { WEDDING_COPY } from "./content/weddingCopy";
 import { pickLocale } from "./content/locale";
+import { verifyRestrictionRange, restrictionMessage } from "@/lib/api/booking-restrictions";
 import { runWeddingCheckout } from "./weddingCheckoutRunner";
 import { WeddingDatePicker } from "./WeddingDatePicker";
 
@@ -88,6 +89,9 @@ export function WeddingPlanner({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [heldBooking, setHeldBooking] = useState<ApiBooking | null>(null);
 
+  const submitLock=useRef(false);
+  const latestIntent=useRef("");
+  latestIntent.current=JSON.stringify([selectedPackageId,date,guests,guestName,guestEmail,guestPhone,locale]);
   const abortRef = useRef<AbortController | null>(null);
   const requestSeq = useRef(0);
   const guestsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -200,7 +204,7 @@ export function WeddingPlanner({
 
   async function onSecure(e: FormEvent) {
     e.preventDefault();
-    if (!selected || !date || !guestsValid || !availability?.available) return;
+    if (submitLock.current || !selected || !date || !guestsValid || !availability?.available) return;
     if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
       setCheckoutError(
         locale === "ar"
@@ -210,8 +214,17 @@ export function WeddingPlanner({
       return;
     }
 
+    submitLock.current=true;
     setCheckoutBusy(true);
     setCheckoutError(null);
+    const intent=latestIntent.current;
+    if(!heldBooking){
+      try{
+        const blocked=await verifyRestrictionRange("wedding",date,date,locale);
+        if(latestIntent.current!==intent){submitLock.current=false;setCheckoutBusy(false);return;}
+        if(blocked.length){setDate("");setAvailability(null);setCheckoutError(blocked[0].message||restrictionMessage(locale));submitLock.current=false;setCheckoutBusy(false);return;}
+      }catch{setCheckoutError(locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again.");submitLock.current=false;setCheckoutBusy(false);return;}
+    }
 
     const result = await runWeddingCheckout({
       locale,
@@ -227,9 +240,11 @@ export function WeddingPlanner({
     });
 
     if (!result.ok) {
+      submitLock.current=false;
       setCheckoutBusy(false);
       if (result.booking) setHeldBooking(result.booking);
       setCheckoutError(result.error.message);
+      if(result.error.kind==="event_restriction"&&!result.booking){setDate("");setAvailability(null);return;}
       if (result.error.kind === "validation" || result.error.status === 422) {
         void runAvailability(selected, date, guestsNumber);
       }
