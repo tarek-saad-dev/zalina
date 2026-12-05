@@ -37,7 +37,7 @@ jobs:
           app=''
           trap 'for p in "$mock" "$app"; do if [[ -n "$p" ]]; then kill -- -"$p" 2>/dev/null || true; fi; done' EXIT
           for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:4188/api/v1/events/announcement >/dev/null && break
+            curl -fsS http://127.0.0.1:4188/api/v1/events/announcement >/dev/null 2>&1 && break
             sleep 1
           done
           curl -fsS http://127.0.0.1:4188/api/v1/events/announcement >/dev/null
@@ -46,7 +46,7 @@ jobs:
           NODE_OPTIONS="--require=$PWD/scripts/observatory-loopback-only.cjs" setsid node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 >artifacts/event-production/next.log 2>&1 &
           app=$!
           for i in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:3000/en >/dev/null && break
+            curl -fsS http://127.0.0.1:3000/en >/dev/null 2>&1 && break
             sleep 1
           done
           curl -fsS http://127.0.0.1:3000/en >/dev/null
