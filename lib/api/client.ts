@@ -99,7 +99,8 @@ export async function apiFetch<T>(
       res.status,
       json?.errors,
       requestId,
-      res.headers.get("Retry-After") ?? undefined
+      res.headers.get("Retry-After") ?? undefined,
+      typeof json?.code === "string" ? json.code : undefined
     );
   }
 

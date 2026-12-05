@@ -11,7 +11,7 @@ function upstreamBase(): string {
 }
 
 async function proxy(req: NextRequest, pathParts: string[]) {
-  const sensitive = ["events", "bookings", "tickets"].includes(pathParts[0]);
+  const sensitive = ["events", "bookings", "tickets", "booking-restrictions"].includes(pathParts[0]);
   const privacyHeaders = {
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
