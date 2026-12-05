@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const base = 'http://127.0.0.1:3000', fixture = 'http://127.0.0.1:4188';
 const mode = process.argv[2];
-if (!['disabled','enabled'].includes(mode)) throw new Error('Specify disabled or enabled');
+if (!['closed','disabled','enabled'].includes(mode)) throw new Error('Specify closed, disabled or enabled');
 async function control(value) { const r = await fetch(fixture+'/__fixture',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(value)}); assert.equal(r.status,200); }
 async function verifyFixtureProxy() {
   const response = await fetch(base+'/api/v1/observatory',{redirect:'error',signal:AbortSignal.timeout(10000)});
@@ -33,11 +33,22 @@ async function isolated(browser, options = {}) {
       const ar = locale === 'ar', tag = mode+'-'+locale+'-'+width;
       try {
         await page.goto(base+'/'+locale+'/book-now',{waitUntil:'domcontentloaded',timeout:60000});
-        await page.getByRole('heading',{name:ar?'مرصد تجريبي':'Fixture Observatory',exact:true}).waitFor();
+        if (mode === 'closed') await page.locator('.zalina-ticket-picker article[aria-disabled="true"]').first().waitFor();
+        else await page.getByRole('heading',{name:ar?'مرصد تجريبي':'Fixture Observatory',exact:true}).waitFor();
         assert.equal(await page.locator('html').getAttribute('dir'),ar?'rtl':'ltr');
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+2),'horizontal overflow');
         const card = page.getByRole('button',{name:ar?'استكشف تجربة المرصد':'Explore Observatory Experience',exact:true});
-        if (mode === 'disabled') {
+        if (mode === 'closed') {
+          assert.equal(await page.locator('.zalina-ticket-picker article[aria-disabled="true"]').count(),3);
+          assert.equal(await page.locator('.zalina-ticket-picker button').count(),0);
+          await verifyFixtureProxy();
+          for (const product_type of ['day_use','bubble_stay','observatory','event','wedding']) {
+            const status = await page.evaluate(async product_type => (await fetch('/api/v1/bookings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({product_type})})).status,product_type);
+            assert.equal(status,403,'Website create must be closed for '+product_type);
+          }
+          assert.equal((await counts()).create,0);
+          assert.equal((await counts()).pay,0);
+        } else if (mode === 'disabled') {
           assert.equal(await card.count(),0);
           const response = await page.evaluate(async () => fetch('/api/v1/bookings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({product_type:'observatory',visit_date:'2030-01-01',guests:1,guest_name:'Fixture Guest',guest_email:'fixture@example.invalid',guest_phone:'01000000000'})}).then(r=>r.status));
           assert.equal(response,403); assert.equal((await counts()).create,0);

@@ -69,6 +69,23 @@ describe("Event screen acceptance", () => {
     expect(text()).toContain("15000.00");
     expect(mocks.createBooking).not.toHaveBeenCalled();
   });
+  it.each(["en","ar"] as const)("keeps event browsing open but closes new bookings (%s)", async locale => {
+    storage();
+    await act(async()=>{rendered=create(React.createElement(EventLanding,{event,locale,preview:false,bookingsEnabled:false}));});
+    expect(text()).toContain(locale==="ar"?"الحجز قريبًا":"Booking coming soon");
+    expect(text()).toContain(locale==="ar"?"باقة 1":"Package 1");
+    expect(rendered!.root.findAllByType("form")).toHaveLength(0);
+    const packages = rendered!.root.findAllByType("section").find(node=>node.props.id==="event-packages");
+    expect(packages).toBeDefined();
+    expect(packages?.props.onSubmit).toBeUndefined();
+    expect(text()).toContain(locale==="ar"?"استكشف الباقات":"Explore the packages");
+    expect(rendered!.root.findAllByType("input")).toHaveLength(0);
+    expect(mocks.availability).not.toHaveBeenCalled();
+    expect(mocks.createBooking).not.toHaveBeenCalled();
+    act(()=>{rendered!.update(React.createElement(EventAnnouncementView,{announcement,locale,edition:event,bookingsEnabled:false}));});
+    expect(text()).toContain(locale==="ar"?"الحجز قريبًا":"Booking coming soon");
+    expect(rendered!.root.findAllByType("a").map(a=>a.props.href)).toEqual([`/${locale}/events/sample`]);
+  });
   it.each(["en","ar"] as const)("renders dates only in event hero, schedule and details (%s)", async locale => {
     const ar = locale === "ar";
     const start = "2026-12-30T22:00:00Z"; // 31 December midnight in Cairo.
