@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
-  "number": 69,
+  "action": "EXECUTE",
+  "number": 68,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-69-review-3dfe7dc"
+  "request_id": "issue-68-execute-cms-booking-management-1"
 }
