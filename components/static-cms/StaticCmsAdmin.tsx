@@ -1,4 +1,5 @@
 "use client";
+import { BookingManagement } from "./BookingManagement";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CMS_PAGES, CMS_IMAGE_SLOTS, staticCopyEntries, type CmsLocale, type CmsPage, type CmsPublished, type CmsImageSlot, emptyCms } from "@/lib/static-cms/schema";
 import { LockKeyhole, ImagePlus, FileText, Search, RefreshCcw, LogOut, Check, UploadCloud } from "lucide-react";
@@ -219,6 +220,7 @@ export function StaticCmsAdmin({uiLocale}:{uiLocale:string}){
     </button>
    </form>}
    {(auth==="ready"||auth==="disabled")&&<>
+    {auth==="ready"&&<BookingManagement arabic={arabic}/>}
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap gap-2">
        {CMS_PAGES.map(p=><button key={p} onClick={()=>{setPage(p);setLimit(35);setSearch("");}} className={cssButton(page===p)}>

@@ -1,3 +1,4 @@
+import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { websiteBookingPolicy } from "@/lib/api/website-booking-sales";
 import type { Metadata } from "next";
 import { eventLandingPath, getEventAnnouncement, getEventEdition } from "@/lib/api/events";
@@ -59,7 +60,7 @@ export default async function Home({ params }: Props) {
   // Use authoritative edition dates and sales state; never infer them from announcement copy.
   const edition = activeAnnouncement ? await getEventEdition(activeAnnouncement.edition_slug, apiLocale).catch(() => null) : null;
   const details = isEventLanding(edition) && edition.slug === activeAnnouncement?.edition_slug && edition.event_edition_id === activeAnnouncement.event_edition_id && "packages" in edition ? edition : null;
-  const eventAnnouncement = activeAnnouncement ? <EventAnnouncementView announcement={activeAnnouncement} locale={locale} edition={details} bookingsEnabled={websiteBookingPolicy().event} /> : null;
+  const eventAnnouncement = activeAnnouncement ? <EventAnnouncementView announcement={activeAnnouncement} locale={locale} edition={details} bookingsEnabled={effectiveBookingSettings().policy.event} /> : null;
   const moments = experiencesToMomentCards(experiences, apiLocale);
 
   // Same Al-Souk cover as /zones Main Zones card (mapZoneToUi / resolveCoverImage)

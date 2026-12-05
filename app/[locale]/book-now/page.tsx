@@ -1,3 +1,4 @@
+import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { websiteBookingsEnabled, websiteMockBookingsEnabled, websiteBookingPolicy } from "@/lib/api/website-booking-sales";
 import { BookingComingSoon } from "@/components/book-now/BookingComingSoon";
 import { setRequestLocale } from "next-intl/server";
@@ -56,6 +57,6 @@ export default async function BookNow({ params }: Props) {
       ),
   };
 
-  const mockMode=websiteMockBookingsEnabled();
-  return <BookNowPage catalog={catalog} mockMode={mockMode} policy={websiteBookingPolicy()} />;
+  const mockMode=effectiveBookingSettings().mode === "mock";
+  return <BookNowPage catalog={catalog} mockMode={mockMode} policy={effectiveBookingSettings().policy} />;
 }

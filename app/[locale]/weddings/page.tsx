@@ -1,3 +1,4 @@
+import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { websiteBookingPolicy, websiteMockBookingsEnabled } from "@/lib/api/website-booking-sales";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
@@ -57,7 +58,7 @@ export default async function WeddingsPage({ params }: Props) {
   return (
     <HeroRevealGate>
       <main className="zones-page min-h-screen overflow-x-hidden">
-        <WeddingsPageClient packages={packages} bookingsEnabled={websiteBookingPolicy().wedding} mockMode={websiteMockBookingsEnabled()} />
+        <WeddingsPageClient packages={packages} bookingsEnabled={effectiveBookingSettings().policy.wedding} mockMode={effectiveBookingSettings().mode === "mock"} />
         <LuxuryFooter />
       </main>
     </HeroRevealGate>

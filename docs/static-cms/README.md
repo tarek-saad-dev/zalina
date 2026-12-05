@@ -49,3 +49,9 @@ A lightweight native editor for marketing text and hardcoded photos. Laravel-pow
 
 ## Scope
 CMS image slots currently include Home hero/day/night; all ten About placements; Experiences hero; Zones hero; Gallery hero/CTA. More literal image locations can be added to the registry as needed. Content retrieved from Laravel should remain owned by Laravel and never be mixed with this static CMS.
+
+### Booking Management
+
+The authenticated Booking Management section saves `booking-settings.json` in `ZALINA_STATIC_CMS_DIR`, separately from public content. Back up this file with the persistent CMS directory and restore it while the frontend is stopped. Its audit retains the latest 30 changes, attributed to the shared CMS administrator; use external backups for longer retention. Missing settings preserve environment defaults. Invalid or unreadable settings close new bookings until repaired. Settings take effect on subsequent requests without a restart; existing booking lookup and payment recovery remain available.
+
+The environment is a ceiling: `WEBSITE_BOOKINGS_ENABLED=false`, missing or invalid closes all types, and each `WEBSITE_BOOKING_*_ENABLED=false` or invalid value closes that type. CMS controls can further restrict those permissions. For temporary mock testing, an authorized operator must build and run with `NEXT_PUBLIC_PAYMENT_GATEWAY=mock`, set `WEBSITE_BOOKINGS_ENABLED=mock` and the desired five individual flags to `true`, and restart. To reverse it set `WEBSITE_BOOKINGS_ENABLED=false` and restart; restore previous settings as appropriate. Gateway changes require a frontend rebuild. Live CMS mode requires environment master `true` and a non-mock gateway. Backend publication, availability and pricing remain authoritative.

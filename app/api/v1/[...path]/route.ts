@@ -1,3 +1,4 @@
+import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { isWebsiteProductCreateBlocked, isWebsiteMockPaymentBlocked } from "@/lib/api/website-booking-sales";
@@ -47,7 +48,8 @@ async function proxy(req: NextRequest, pathParts: string[]) {
 
     if (req.method !== "GET" && req.method !== "HEAD") {
       const body = await req.text();
-      if (isWebsiteProductCreateBlocked(req.method, pathParts, body) || isWebsiteMockPaymentBlocked(req.method,pathParts,body)) {
+      const runtimeEnv = process.env;
+      if (isWebsiteProductCreateBlocked(req.method, pathParts, body, effectiveBookingSettings().policy) || isWebsiteMockPaymentBlocked(req.method,pathParts,body, effectiveBookingSettings().mode === "mock" ? "mock" : runtimeEnv.WEBSITE_BOOKINGS_ENABLED, runtimeEnv.NEXT_PUBLIC_PAYMENT_GATEWAY)) {
         return NextResponse.json({ success: false, message: "Booking unavailable." }, { status: 403, headers: privacyHeaders });
       }
       init.body = body;
