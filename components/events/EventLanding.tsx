@@ -10,7 +10,6 @@ import { eventEstimate, eventMediaUrl } from "@/lib/api/event-media";
 import { ApiError } from "@/lib/api/types";
 import { sanitizeBookingReference } from "@/components/booking-status/bookingReference";
 import { useEventLandingMotion } from "./useEventLandingMotion";
-import { EventSchedule, getEventSchedule } from "./EventSchedule";
 import { EventCountdown } from "./EventCountdown";
 import { EventGallery } from "./EventGallery";
 
@@ -137,7 +136,6 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
   const resolvedDay = full ? event.schedule_meta?.resolved_visit_date ?? event.schedule_meta?.event_start_date : null;
   const localizedDay = full && (event.event_starts_at || resolvedDay) ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Cairo" }).format(new Date(event.event_starts_at || `${resolvedDay}T12:00:00Z`)) : null;
   const title = ar ? event.name_ar : event.name_en;
-  const schedule = full ? getEventSchedule(event, ar) : [];
   const changeQuantity = (id: number, value: number) => setQuantities(previous => ({ ...previous, [id]: value }));
   return (
     <main ref={pageRef} className="event-landing event-landing--immersive event-landing--invitation">
@@ -170,7 +168,7 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
       </header>
       {uncertain && <div className="event-landing-container event-landing-alert" role="alert">{ar ? "قد يكون الحجز قد أُنشئ. تواصل معنا قبل إعادة المحاولة." : "A booking may have been created. Contact us before trying again."}</div>}
       {full && <div className="event-landing-container event-landing-body">
-        {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(schedule.length?[{id:"event-schedule-title",label:ar?"المواعيد":"Schedule"}]:[]),...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}</nav>}
+        {!preview && <nav className="event-journey-nav" aria-label={ar ? "أقسام الفعالية" : "Event sections"}>{[{id:"event-overview-title",label:ar?"التجربة":"Experience"},...(gallery.length?[{id:"event-gallery-title",label:ar?"الصور":"Gallery"}]:[]),{id:"event-packages",label:ar?"الباقات":"Packages"}].map((item,index)=><a key={item.id} href={"#"+item.id}><span>{String(index+1).padStart(2,"0")}</span>{item.label}</a>)}</nav>}
         {!preview && <EventCountdown startsAt={event.event_starts_at ?? null} ar={ar}/>}
         <section data-event-reveal className="event-overview" aria-labelledby="event-overview-title">
           <div className="event-overview__copy">
@@ -185,7 +183,6 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
             <div className="event-info-row"><MapPin aria-hidden="true"/><div><strong>{ar ? "المكان" : "Location"}</strong><p>{ar ? "قرية زالينا العربية، الأقصر، مصر" : "Zalina Arabian Village, Luxor, Egypt"}</p></div></div>
           </div>
         </section>
-        {schedule.length > 0 && <EventSchedule entries={schedule} ar={ar}/>}
         {gallery.length > 0 && <section data-event-reveal className="event-gallery-section" aria-labelledby="event-gallery-title">
           <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "لحظات من زالينا" : "A glimpse of Zalina"}</div>
           <h2 id="event-gallery-title">{ar ? "معرض الفعالية" : "Event gallery"}</h2>
