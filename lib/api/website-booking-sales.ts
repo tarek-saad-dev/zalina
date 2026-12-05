@@ -25,7 +25,7 @@ const flags: Record<WebsiteProduct, string> = {
   observatory: "WEBSITE_BOOKING_OBSERVATORY_ENABLED", bubble_stay: "WEBSITE_BOOKING_CABIN_STAY_ENABLED",
   wedding: "WEBSITE_BOOKING_WEDDINGS_ENABLED",
 };
-export function websiteBookingPolicy(env: NodeJS.ProcessEnv = process.env): Record<WebsiteProduct, boolean> {
+export function websiteBookingPolicy(env: Readonly<Record<string, string | undefined>> = process.env): Record<WebsiteProduct, boolean> {
   const mock = env.WEBSITE_BOOKINGS_ENABLED === "mock" && env.NEXT_PUBLIC_PAYMENT_GATEWAY === "mock";
   const master = env.WEBSITE_BOOKINGS_ENABLED === "true" || mock;
   return Object.fromEntries((Object.keys(flags) as WebsiteProduct[]).map(type => {
