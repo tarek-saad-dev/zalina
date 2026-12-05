@@ -8,7 +8,8 @@ import React, {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useMotion } from "@/components/motion/MotionProvider";
 import { CmsImage } from "@/components/media/CmsImage";
 import {
   NEUTRAL_MEDIA_FALLBACK,
@@ -195,7 +196,8 @@ export function GlimpseGallery({ items = [] }: GlimpseGalleryProps) {
   const isArabic = useLocale() === "ar";
   /** LTR drifts left (−); RTL drifts right (+) so motion follows reading direction. */
   const flowSign = isArabic ? 1 : -1;
-  const prefersReduced = useReducedMotion();
+  // The first client render must match SSR. MotionProvider reads preferences after mount.
+  const { reducedMotion: prefersReduced } = useMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const loopRef = useRef<HTMLDivElement>(null);

@@ -12,12 +12,15 @@ const mode=async value=>assert.equal((await fetch(relay+'/__mode?value='+value,{
    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
    await context.route('**/*',route=>{const r=route.request(),u=new URL(r.url());return ['GET','HEAD'].includes(r.method())&&[base,relay].includes(u.origin)?route.continue():route.abort();});
    const page=await context.newPage(),errors=[];
-   page.on('pageerror',e=>errors.push(e.message));
-   const goto=path=>page.goto(base+'/'+locale+path,{waitUntil:'domcontentloaded',timeout:60000});
+   let phase='initial';
+   page.on('pageerror',e=>{errors.push(phase+': '+e.message);console.log('PAGEERROR '+tag+' '+phase+' '+e.message);});
+   const goto=async path=>{phase=path;const response=await page.goto(base+'/'+locale+path,{waitUntil:'load',timeout:60000});return response;};
    const heading=()=>page.locator('.event-landing h1');
    try{
     await mode('missing');assert.equal((await goto('/events/'+slug)).status(),404);
     await page.getByRole('heading',{name:ar?'الفعالية غير متاحة':'Event unavailable'}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-zalina-loading-overlay]'),null,{timeout:15000});
+    assert.deepEqual(errors,[]);
     await mode('published');
     assert.equal((await goto('/events/'+slug)).status(),200);
     await page.getByRole('heading',{name:ar?'فعالية تجريبية غير محدودة':'Unlimited fixture event'}).waitFor();
@@ -31,14 +34,21 @@ const mode=async value=>assert.equal((await fetch(relay+'/__mode?value='+value,{
     await page.getByText(/15000\.00/).first().waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
     await page.screenshot({path:'artifacts/event-production/'+tag+'-unlimited.png',fullPage:true});
+    assert.deepEqual(errors,[]);
+    phase='hard reload';
     assert.equal((await page.reload({waitUntil:'domcontentloaded'})).status(),200);
     await page.getByRole('heading',{name:ar?'فعالية تجريبية غير محدودة':'Unlimited fixture event'}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-zalina-loading-overlay]'),null,{timeout:15000});
+    assert.deepEqual(errors,[]);
     await goto('/');
     await page.locator('.event-feature__secondary').waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(()=>!document.querySelector('[data-zalina-loading-overlay]'),null,{timeout:30000});
+    assert.deepEqual(errors,[]);
+    phase='homepage CTA';
     await page.locator('.event-feature__secondary').click();
     await page.waitForURL('**/'+locale+'/events/'+slug);
     await heading().waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-zalina-loading-overlay]'),null,{timeout:15000});
     assert.deepEqual(errors,[]);
     console.log('PASS '+tag+' newly published/404 recovery, hard reload, homepage CTA, unlimited packages, layout');
     if(width===1440){
