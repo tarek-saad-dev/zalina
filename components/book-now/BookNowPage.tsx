@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { MockBookingNotice } from "./MockBookingNotice";
 import { verifyRestrictionRange, occupiedNightRange, restrictionMessage } from "@/lib/api/booking-restrictions";
 import { dayUseProductToSettings } from "@/lib/api";
 import { useBookingState, type BookingCatalog } from "./useBookingState";
@@ -23,9 +24,10 @@ import { productsForTicketChoice } from "./ticketProducts";
 interface BookNowPageProps {
   catalog: BookingCatalog;
   observatorySalesEnabled?: boolean;
+  mockMode?: boolean;
 }
 
-export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNowPageProps) {
+export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode = false }: BookNowPageProps) {
   const t = useTranslations("bookNow");
   const locale = useBookingLocale();
   const observatoryQuery = useObservatoryProduct(locale);
@@ -361,6 +363,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
       }}
       className="page-atmosphere"
     >
+      {mockMode && <MockBookingNotice locale={locale} />}
       {currentStep.id !== "product" && (
         <BookingProgress
           steps={activeSteps}
@@ -440,6 +443,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
                   allDayUseProducts={dayUseQuery.products}
                   observatory={observatory}
                   observatoryAvailable={observatoryAvailable}
+                  cabinStayTestEnabled={mockMode && accommodationTypes.length>0}
                   observatoryStatus={observatoryQuery.status}
                   onReloadObservatory={() => void observatoryQuery.reload()}
                   lanternOption={lanternOption}

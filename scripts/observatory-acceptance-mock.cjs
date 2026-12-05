@@ -20,7 +20,8 @@ http.createServer((req,res) => {
     return send(res,200,{product_type,timezone:'Africa/Cairo',from,to,restricted_dates});
   }
   if (path === '/api/v1/observatory' && req.method === 'GET') return control.catalog === 'error' ? send(res,503,null) : send(res,200,control.catalog === 'null' ? null : {...product, fixture_nonce: nonce, ...(control.price ? {price_per_guest:control.price} : {}), ...(control.currency ? {currency:control.currency} : {})});
-  if (['/api/v1/accommodations','/api/v1/day-use'].includes(path) && req.method === 'GET') return send(res,200,[]);
+  if(path==='/api/v1/accommodations' && req.method==='GET') return send(res,200,[{id:9,name_en:'Fixture Cabin',name_ar:'إقامة تجريبية',slug_en:'fixture-cabin',slug_ar:'fixture-cabin',max_guests:4,price_per_night:'900.00',is_active:true,bubbles_count:1,bubbles:[{id:1,name_en:'Fixture',name_ar:'تجريبي',status:'available'}]}]);
+  if(path==='/api/v1/day-use' && req.method==='GET') return send(res,200,[]);
   if (path === '/api/v1/bookings' && req.method === 'POST') return read(req, input => {
     counts.create++; counts.lastCreate=input;
     try { assert.deepEqual(Object.keys(input).sort(), ['product_type','visit_date','guests','guest_name','guest_email','guest_phone'].sort()); assert.equal(input.product_type,'observatory'); } catch { return send(res,422,null); }

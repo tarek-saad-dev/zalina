@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const base = 'http://127.0.0.1:3000', fixture = 'http://127.0.0.1:4188';
 const mode = process.argv[2];
-if (!['closed','disabled','enabled'].includes(mode)) throw new Error('Specify closed, disabled or enabled');
+if (!['closed','disabled','enabled','mock'].includes(mode)) throw new Error('Specify closed, disabled, enabled or mock');
 async function control(value) { const r = await fetch(fixture+'/__fixture',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(value)}); assert.equal(r.status,200); }
 async function verifyFixtureProxy() {
   const response = await fetch(base+'/api/v1/observatory',{redirect:'error',signal:AbortSignal.timeout(10000)});
@@ -59,6 +59,12 @@ async function isolated(browser, options = {}) {
           await page.locator('button[aria-label="'+blocked+'"][data-restriction-reason="EVENT_BOOKING_RESTRICTED"]').waitFor({state:'visible'});
           assert.equal(await page.locator('button[aria-label="'+blocked+'"]').isDisabled(),true);
           assert.equal((await counts()).create,0);
+          if(mode==='mock'){
+            assert.equal(await page.locator('.zalina-ticket-picker button').count(),3);
+            assert.equal(await page.locator('[data-mock-booking-notice]').count(),1);
+            const payStatus=await page.evaluate(async()=> (await fetch('/api/v1/bookings/FIXTURE-1/pay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gateway:'paymob'})})).status);
+            assert.equal(payStatus,403);
+          }
           const dates = page.locator('button[aria-label^="20"]:not([disabled])');
           await dates.first().waitFor();
           await page.getByText(ar?'المرصد — التاريخ والضيوف':'Observatory — Date & Guests',{exact:true}).waitFor();

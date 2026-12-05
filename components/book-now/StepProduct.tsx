@@ -51,6 +51,7 @@ interface StepProductProps {
   observatoryStatus: "loading" | "ready" | "error";
   onReloadObservatory: () => void;
   allComingSoon?: boolean;
+  cabinStayTestEnabled?: boolean;
 }
 
 /** Never fabricate a price. If currencies differ, don't show a misleading "from" quote. */
@@ -73,7 +74,7 @@ export function StepProduct({
   dayUseProducts,
   onSetTicketChoice,
   observatoryAvailable,
-  observatory, observatoryStatus, onReloadObservatory, allComingSoon = false,
+  observatory, observatoryStatus, onReloadObservatory, allComingSoon = false, cabinStayTestEnabled = false,
 }: StepProductProps) {
   const t = useTranslations("bookNow");
   const locale = useLocale();
@@ -115,7 +116,7 @@ export function StepProduct({
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
         {PRODUCT_OPTIONS.map((option, index) => {
           const visual = VISUALS[option.id];
-          const soon = Boolean(allComingSoon || option.comingSoon || (option.id === "observatory_experience" && !observatoryAvailable));
+          const soon = Boolean(allComingSoon || (option.comingSoon && !(option.id === "cabin_stay" && cabinStayTestEnabled)) || (option.id === "observatory_experience" && !observatoryAvailable));
           const isSelected = selected === option.id;
           const price = soon ? null : option.id === "observatory_experience" && observatory ? { amount: Number(observatory.price_per_guest), currency: observatory.currency } : lowestPublishedPrice(dayUseProducts, option.id);
           const priceText = price

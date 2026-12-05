@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, CalendarDays, MapPin, Minus, Plus, Ticket, Users, ShieldCheck, Sparkles, Check, ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { MockBookingNotice } from "@/components/book-now/MockBookingNotice";
 import { createEventBooking, eventQuantitiesValid, getEventAvailability, type EventAvailability, type EventEdition, type EventStatusOnly } from "@/lib/api/events";
 import { eventCanPurchase } from "@/lib/api/event-view";
 import { eventEstimate, eventMediaUrl } from "@/lib/api/event-media";
@@ -25,7 +26,7 @@ function EventPackagesContainer({ enabled, busy, onSubmit, children }: {
     : <section id="event-packages" className="event-booking-form" aria-labelledby="event-package-heading">{children}</section>;
 }
 
-export function EventLanding({ event, locale, preview, bookingsEnabled = true }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean; bookingsEnabled?: boolean }) {
+export function EventLanding({ event, locale, preview, bookingsEnabled = true, mockMode = false }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean; bookingsEnabled?: boolean; mockMode?: boolean }) {
   const pageRef = useRef<HTMLElement>(null);
   useEventLandingMotion(pageRef, event.slug);
   const ar = locale === "ar";
@@ -148,6 +149,7 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
         <div className="event-landing-container event-landing-hero__inner">
           {!preview && <Link href="/" className="event-landing-back"><ArrowLeft size={17} className="rtl:-scale-x-100" aria-hidden="true"/>{ar ? "العودة إلى زالينا" : "Back to Zalina"}</Link>}
           {preview && <p className="event-preview-notice">{ar ? "معاينة فقط — الحجز غير متاح" : "Preview only — booking is disabled"}</p>}
+          {mockMode && !preview && bookingsEnabled && <MockBookingNotice locale={locale} />}
           <div className="event-landing-hero__copy">
             <div className="event-poster-kicker"><span aria-hidden="true"/><Sparkles size={16} aria-hidden="true"/>{ar ? "فعاليات زالينا" : "ZALINA · EVENTS"}<span aria-hidden="true"/></div>
             <p role="status" className="event-landing-status"><span className="event-poster-status-dot" aria-hidden="true"/>{!bookingsEnabled && event.availability_state === "booking_open" ? (ar ? "الحجز قريبًا" : "Booking coming soon") : labels[event.availability_state]}</p>

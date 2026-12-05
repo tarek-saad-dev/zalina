@@ -1,4 +1,4 @@
-import { websiteBookingsEnabled } from "@/lib/api/website-booking-sales";
+import { websiteBookingsEnabled, websiteMockBookingsEnabled } from "@/lib/api/website-booking-sales";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { getWeddings } from "@/lib/api";
@@ -57,7 +57,7 @@ export default async function WeddingsPage({ params }: Props) {
   return (
     <HeroRevealGate>
       <main className="zones-page min-h-screen overflow-x-hidden">
-        <WeddingsPageClient packages={packages} bookingsEnabled={websiteBookingsEnabled()} />
+        <WeddingsPageClient packages={packages} bookingsEnabled={websiteBookingsEnabled()} mockMode={websiteMockBookingsEnabled()} />
         <LuxuryFooter />
       </main>
     </HeroRevealGate>

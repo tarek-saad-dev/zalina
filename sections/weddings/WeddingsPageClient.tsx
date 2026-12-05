@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { WeddingPackage } from "@/lib/api";
+import { MockBookingNotice } from "@/components/book-now/MockBookingNotice";
 import { useBookingLocale } from "@/components/book-now/useBookingLocale";
 import { WeddingHero } from "./WeddingHero";
 import { WeddingExperience } from "./WeddingExperience";
@@ -16,9 +17,10 @@ import { WeddingBookingModal } from "./WeddingBookingModal";
 interface WeddingsPageClientProps {
   packages: WeddingPackage[];
   bookingsEnabled?: boolean;
+  mockMode?: boolean;
 }
 
-export function WeddingsPageClient({ packages, bookingsEnabled = true }: WeddingsPageClientProps) {
+export function WeddingsPageClient({ packages, bookingsEnabled = true, mockMode = false }: WeddingsPageClientProps) {
   const locale = useBookingLocale();
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(
     null
@@ -37,6 +39,7 @@ export function WeddingsPageClient({ packages, bookingsEnabled = true }: Wedding
             "linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0.01) 42%, transparent 100%)",
         }}
       >
+        {mockMode && bookingsEnabled && <MockBookingNotice locale={locale} />}
         {!bookingsEnabled && <p role="status" className="text-center pt-8 text-[#D9B96C]">{locale === "ar" ? "الحجز عبر الموقع قريبًا" : "Online booking coming soon"}</p>}
         <WeddingPackageCards
           packages={packages}
