@@ -1,3 +1,5 @@
+import { cairoToday } from "@/lib/api/booking-restrictions";
+
 /** Calendar date helpers — calendar days only, no Date-parse timezone shifts. */
 
 export type Ymd = string; // YYYY-MM-DD
@@ -33,7 +35,7 @@ export function parseYmd(ymd: string): { year: number; month: number; day: numbe
 }
 
 export function todayYmdLocal(now = new Date()): Ymd {
-  return toYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  return cairoToday(now);
 }
 
 export function compareYmd(a: Ymd, b: Ymd): number {

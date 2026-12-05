@@ -25,6 +25,7 @@ import {
 import { useBookingLocale } from "@/components/book-now/useBookingLocale";
 import { WEDDING_COPY } from "./content/weddingCopy";
 import { pickLocale } from "./content/locale";
+import { verifyRestrictionRange, restrictionMessage } from "@/lib/api/booking-restrictions";
 import { runWeddingCheckout } from "./weddingCheckoutRunner";
 import { WeddingDatePicker } from "./WeddingDatePicker";
 
@@ -88,6 +89,12 @@ export function WeddingPlanner({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [heldBooking, setHeldBooking] = useState<ApiBooking | null>(null);
 
+  const submitLock=useRef(false);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const latestAvailabilityIntent=useRef("");
+  const latestIntent=useRef("");
+  latestIntent.current=JSON.stringify([selectedPackageId,date,guests,guestName,guestEmail,guestPhone,locale]);
   const abortRef = useRef<AbortController | null>(null);
   const requestSeq = useRef(0);
   const guestsDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -100,9 +107,10 @@ export function WeddingPlanner({
     guestsNumber >= selected.minimum_guests &&
     guestsNumber <= selected.maximum_guests;
 
+  latestAvailabilityIntent.current=JSON.stringify([selected?.id,date,guestsNumber,locale]);
   const canCheck = selected != null && Boolean(date) && guestsValid;
 
-  const showGuestDetails = availability?.available === true && canCheck;
+  const showGuestDetails = availability?.available === true && canCheck && !availLoading;
 
   const runAvailability = useCallback(
     async (pkg: WeddingPackage, weddingDate: string, guestCount: number) => {
@@ -110,6 +118,8 @@ export function WeddingPlanner({
       const controller = new AbortController();
       abortRef.current = controller;
       const seq = ++requestSeq.current;
+      const intent=JSON.stringify([pkg.id,weddingDate,guestCount,locale]);
+      const current=()=>mounted.current&&!controller.signal.aborted&&seq===requestSeq.current&&latestAvailabilityIntent.current===intent;
 
       setAvailLoading(true);
       setAvailError(null);
@@ -124,12 +134,15 @@ export function WeddingPlanner({
           locale,
           { signal: controller.signal }
         );
-        if (seq !== requestSeq.current) return;
+        if (!current()) return;
+        if(result.reason_code==="EVENT_BOOKING_RESTRICTED"){
+          setAvailability(null);setDate("");setCheckoutError(result.reason||restrictionMessage(locale));return;
+        }
         setAvailability(result);
       } catch (err) {
         if (controller.signal.aborted) return;
         if (err instanceof DOMException && err.name === "AbortError") return;
-        if (seq !== requestSeq.current) return;
+        if (!current()) return;
         setAvailability(null);
         if (err instanceof ApiError) {
           setAvailError(err.message);
@@ -141,15 +154,17 @@ export function WeddingPlanner({
           );
         }
       } finally {
-        if (seq === requestSeq.current) setAvailLoading(false);
+        if (current()) setAvailLoading(false);
       }
     },
     [locale]
   );
 
   useEffect(() => {
+    abortRef.current?.abort();
+    requestSeq.current++;
+    setAvailability(null);
     if (!selected || !date || !guestsValid) {
-      abortRef.current?.abort();
       setAvailability(null);
       setAvailLoading(false);
       setAvailError(null);
@@ -200,7 +215,7 @@ export function WeddingPlanner({
 
   async function onSecure(e: FormEvent) {
     e.preventDefault();
-    if (!selected || !date || !guestsValid || !availability?.available) return;
+    if (submitLock.current || availLoading || !selected || !date || !guestsValid || !availability?.available) return;
     if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
       setCheckoutError(
         locale === "ar"
@@ -210,8 +225,17 @@ export function WeddingPlanner({
       return;
     }
 
+    submitLock.current=true;
     setCheckoutBusy(true);
     setCheckoutError(null);
+    const intent=latestIntent.current;
+    if(!heldBooking){
+      try{
+        const blocked=await verifyRestrictionRange("wedding",date,date,locale);
+        if(!mounted.current||latestIntent.current!==intent){submitLock.current=false;if(mounted.current)setCheckoutBusy(false);return;}
+        if(blocked.length){setDate("");setAvailability(null);setCheckoutError(blocked[0].message||restrictionMessage(locale));submitLock.current=false;setCheckoutBusy(false);return;}
+      }catch{submitLock.current=false;if(mounted.current&&latestIntent.current===intent){setCheckoutError(locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again.");}if(mounted.current)setCheckoutBusy(false);return;}
+    }
 
     const result = await runWeddingCheckout({
       locale,
@@ -227,9 +251,11 @@ export function WeddingPlanner({
     });
 
     if (!result.ok) {
+      submitLock.current=false;
       setCheckoutBusy(false);
       if (result.booking) setHeldBooking(result.booking);
       setCheckoutError(result.error.message);
+      if(result.error.kind==="event_restriction"&&!result.booking){setDate("");setAvailability(null);return;}
       if (result.error.kind === "validation" || result.error.status === 422) {
         void runAvailability(selected, date, guestsNumber);
       }

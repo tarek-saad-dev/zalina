@@ -866,7 +866,8 @@ function AddPanel({
           />
         </div>
 
-        {draftMode === "manual" && (
+        {availability?.data?.reason_code==="EVENT_BOOKING_RESTRICTED" && <p role="alert" style={{color:TEXT_MUTED,fontSize:"13px"}}>{availability.error}</p>}
+        {draftMode === "manual" && availability?.data?.reason_code!=="EVENT_BOOKING_RESTRICTED" && (
           <BubblePicker
             status={availability?.status ?? "idle"}
             bubbles={bubbles}
@@ -878,7 +879,7 @@ function AddPanel({
           />
         )}
 
-        {draftMode === "random" && availability?.status === "unavailable" && (
+        {draftMode === "random" && availability?.status === "unavailable" && availability?.data?.reason_code!=="EVENT_BOOKING_RESTRICTED" && (
           <p style={{ color: TEXT_MUTED, fontSize: "13px" }}>
             No bubbles available for these dates.
           </p>

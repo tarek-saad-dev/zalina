@@ -65,6 +65,8 @@ export interface RawAccommodationType {
 }
 
 export interface RawAccommodationAvailability {
+  reason_code?: string;
+  restricted_dates?: string[];
   availability: boolean;
   available_bubbles?: number | RawPhysicalBubble[];
   price_per_night?: string | null;
@@ -125,6 +127,8 @@ export interface RawWeddingPackage {
 }
 
 export interface RawWeddingAvailability {
+  reason_code?: string;
+  restricted_dates?: string[];
   available: boolean;
   reason?: string | null;
   is_premium_date?: boolean;
@@ -314,8 +318,10 @@ export function normalizeAccommodationAvailability(
   }
 
   return {
-    availability: Boolean(raw.availability),
-    available_bubbles: availableCount,
+    ...(raw.reason_code ? {reason_code:raw.reason_code} : {}),
+    ...(Array.isArray(raw.restricted_dates) ? {restricted_dates:raw.restricted_dates.filter(d=>typeof d==="string")} : {}),
+    availability: raw.reason_code !== "EVENT_BOOKING_RESTRICTED" && Boolean(raw.availability),
+    available_bubbles: raw.reason_code === "EVENT_BOOKING_RESTRICTED" ? 0 : availableCount,
     price_per_night:
       raw.price_per_night === undefined || raw.price_per_night === null
         ? null
@@ -324,7 +330,7 @@ export function normalizeAccommodationAvailability(
       raw.total_estimate === undefined || raw.total_estimate === null
         ? null
         : String(raw.total_estimate),
-    bubbles,
+    bubbles: raw.reason_code === "EVENT_BOOKING_RESTRICTED" ? [] : bubbles,
   };
 }
 
@@ -432,7 +438,9 @@ export function normalizeWeddingAvailability(
   raw: RawWeddingAvailability
 ): WeddingAvailability {
   return {
-    available: Boolean(raw.available),
+    ...(raw.reason_code ? {reason_code:raw.reason_code} : {}),
+    ...(Array.isArray(raw.restricted_dates) ? {restricted_dates:raw.restricted_dates.filter(d=>typeof d==="string")} : {}),
+    available: raw.reason_code !== "EVENT_BOOKING_RESTRICTED" && Boolean(raw.available),
     reason: raw.reason ?? null,
     is_premium_date: Boolean(raw.is_premium_date),
     is_friday: Boolean(raw.is_friday),

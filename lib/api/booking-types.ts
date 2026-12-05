@@ -43,6 +43,8 @@ export interface WeddingPackage {
 }
 
 export interface WeddingAvailability {
+  reason_code?: string;
+  restricted_dates?: string[];
   available: boolean;
   reason: string | null;
   is_premium_date: boolean;
@@ -136,6 +138,8 @@ export interface AccommodationType {
  * `bubbles` is the list of bookable physical bubbles for those dates.
  */
 export interface AccommodationAvailability {
+  reason_code?: string;
+  restricted_dates?: string[];
   availability: boolean;
   available_bubbles: number;
   price_per_night: string | null;

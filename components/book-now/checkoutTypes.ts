@@ -18,7 +18,7 @@ export interface CheckoutError {
   /** Upstream X-Request-Id when available (safe to show). */
   requestId?: string;
   /** Bubble inventory conflict — return to bubbles step. */
-  kind?: "conflict" | "validation" | "rate_limit" | "network" | "payment" | "generic";
+  kind?: "event_restriction" | "conflict" | "validation" | "rate_limit" | "network" | "payment" | "generic";
 }
 
 export interface CheckoutState {

@@ -7,6 +7,7 @@ import type { MediaAsset, RawApiMedia } from "@/lib/media";
 
 export interface ApiEnvelope<T> {
   success: boolean;
+  code?: string;
   message: string;
   data: T;
   errors?: Record<string, string[]>;
@@ -117,13 +118,15 @@ export class ApiError extends Error {
   errors?: Record<string, string[]>;
   requestId?: string;
   retryAfter?: string;
+  code?: string;
 
   constructor(
     message: string,
     status: number,
     errors?: Record<string, string[]>,
     requestId?: string,
-    retryAfter?: string
+    retryAfter?: string,
+    code?: string
   ) {
     super(message);
     this.name = "ApiError";
@@ -131,5 +134,6 @@ export class ApiError extends Error {
     this.errors = errors;
     this.requestId = requestId;
     this.retryAfter = retryAfter;
+    this.code = code;
   }
 }

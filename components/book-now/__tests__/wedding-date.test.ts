@@ -26,7 +26,7 @@ describe("weddingDate", () => {
 
   it("compares YMD lexicographically safely", () => {
     expect(compareYmd("2026-01-02", "2026-01-10")).toBeLessThan(0);
-    expect(todayYmdLocal(new Date(2026, 8, 13, 23, 30))).toBe("2026-09-13");
+    expect(todayYmdLocal(new Date("2026-09-13T20:30:00Z"))).toBe("2026-09-13");
   });
 
   it("marks Friday/Saturday as likely premium weekdays only", () => {

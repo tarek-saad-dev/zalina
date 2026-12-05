@@ -8,6 +8,8 @@ import {
   type CSSProperties,
 } from "react";
 import type { ApiLocale } from "@/lib/api";
+import { calendarMonthRange, restrictionMessage } from "@/lib/api/booking-restrictions";
+import { useBookingRestrictions } from "@/components/book-now/useBookingRestrictions";
 import { WEDDING_COPY } from "./content/weddingCopy";
 import { pickLocale } from "./content/locale";
 import {
@@ -53,6 +55,16 @@ export function WeddingDatePicker({
   const initial = selected ?? parseYmd(today)!;
   const [viewYear, setViewYear] = useState(initial.year);
   const [viewMonth, setViewMonth] = useState(initial.month);
+  const [notice,setNotice] = useState("");
+  const reasonId = useId();
+  const month=calendarMonthRange(viewYear,viewMonth);
+  const restrictions=useBookingRestrictions("wedding",month.from,month.to,locale,open);
+  const restricted=new Map(restrictions.dates.map(d=>[d.date,d.message]));
+  const ready=restrictions.status==="ready";
+  const selectedBlocked=ready&&Boolean(value)&&restricted.has(value);
+  useEffect(()=>{
+    if(selectedBlocked){setNotice(restrictionMessage(locale));onChange("");}
+  },[selectedBlocked,locale,onChange]);
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -67,7 +79,7 @@ export function WeddingDatePicker({
       setViewYear(selected.year);
       setViewMonth(selected.month);
     }
-  }, [open, selected]);
+  }, [open, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -108,7 +120,8 @@ export function WeddingDatePicker({
   }
 
   function selectDay(ymd: Ymd) {
-    if (isYmdBefore(ymd, today)) return;
+    if (!ready || restricted.has(ymd) || isYmdBefore(ymd, today)) return;
+    setNotice("");
     onChange(ymd);
     setOpen(false);
   }
@@ -277,7 +290,7 @@ export function WeddingDatePicker({
                 if (!ymd) {
                   return <span key={`e-${index}`} />;
                 }
-                const disabled = isYmdBefore(ymd, today);
+                const disabled = !ready || restricted.has(ymd) || isYmdBefore(ymd, today);
                 const selectedDay = ymd === value;
                 const premiumHint = isLikelyPremiumWeekday(ymd);
                 const parts = parseYmd(ymd)!;
@@ -289,6 +302,9 @@ export function WeddingDatePicker({
                     disabled={disabled}
                     onClick={() => selectDay(ymd)}
                     aria-label={formatYmdDisplay(ymd, locale)}
+                    aria-describedby={restricted.has(ymd)?reasonId:undefined}
+                    title={restricted.has(ymd)?restricted.get(ymd)||restrictionMessage(locale):undefined}
+                    data-restriction-reason={restricted.has(ymd)?"EVENT_BOOKING_RESTRICTED":undefined}
                     aria-pressed={selectedDay}
                     className="relative h-10 text-[13px]"
                     style={{
@@ -326,6 +342,10 @@ export function WeddingDatePicker({
               })}
             </div>
 
+            <div id={reasonId} role="status" aria-live="polite" className="mt-3 text-xs" style={{color:"#e6d9c5"}}>
+              {notice || (restrictions.status==="loading"?(locale==="ar"?"جارٍ التحقق من التواريخ…":"Checking available dates…"):restrictions.status==="error"?(locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again."):restrictions.dates.length?restrictionMessage(locale):"")}
+            </div>
+            {restrictions.status==="error"&&<button type="button" disabled={restrictions.retryWait>0} onClick={restrictions.refresh} className="mt-2 text-sm underline">{locale==="ar"?"إعادة المحاولة":"Try again"}</button>}
             <p
               className="m-0 mt-4 text-[11px] leading-relaxed"
               style={{ color: "rgba(212,175,55,0.8)" }}
