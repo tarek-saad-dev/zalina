@@ -66,6 +66,7 @@ describe("restriction calendar semantics and errors",()=>{
     vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({success:false,code:"EVENT_BOOKING_RESTRICTED",message:"Choose another date",errors:{date:["2026-12-31"]}}),{status:409})));
     const error=await apiFetch("/bookings",{method:"POST",body:{product_type:"bubble_stay"}}).catch(e=>e);
     expect(isEventRestrictionError(error)).toBe(true);
-    expect(error.errors.date).toEqual(["2026-12-31"]);
+    if(!isEventRestrictionError(error)) throw new Error("Expected structured event restriction error");
+    expect(error.errors?.date).toEqual(["2026-12-31"]);
   });
 });

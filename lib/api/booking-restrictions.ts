@@ -55,7 +55,7 @@ export function occupiedNightRange(checkIn:string,checkOut:string) {
 export const restrictionMessage = (locale:string, stay=false) => stay
   ? locale==="ar"?"فترة الاقامة المحددة تشمل تاريخا غير متاح. يرجى اختيار تواريخ اخرى.":"Your selected stay includes an unavailable date. Please choose alternative dates."
   : locale==="ar"?"هذا التاريخ غير متاح بسبب وجود فعالية مجدولة. يرجى اختيار تاريخ اخر.":"This date is unavailable due to a scheduled event. Please select another date.";
-export function isEventRestrictionError(error:unknown): error is ApiError {
+export function isEventRestrictionError(error:unknown): error is ApiError & {status:409;code:"EVENT_BOOKING_RESTRICTED"} {
   return error instanceof ApiError && error.status===409 && error.code==="EVENT_BOOKING_RESTRICTED";
 }
 
