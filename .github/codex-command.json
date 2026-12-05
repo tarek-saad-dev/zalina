@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
-  "number": 69,
+  "action": "EXECUTE",
+  "number": 68,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-69-review-8ad032a"
+  "request_id": "issue-68-execute-independent-booking-controls-1"
 }
