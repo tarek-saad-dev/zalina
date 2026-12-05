@@ -15,9 +15,10 @@ import { WeddingBookingModal } from "./WeddingBookingModal";
 
 interface WeddingsPageClientProps {
   packages: WeddingPackage[];
+  bookingsEnabled?: boolean;
 }
 
-export function WeddingsPageClient({ packages }: WeddingsPageClientProps) {
+export function WeddingsPageClient({ packages, bookingsEnabled = true }: WeddingsPageClientProps) {
   const locale = useBookingLocale();
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(
     null
@@ -36,13 +37,14 @@ export function WeddingsPageClient({ packages }: WeddingsPageClientProps) {
             "linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0.01) 42%, transparent 100%)",
         }}
       >
+        {!bookingsEnabled && <p role="status" className="text-center pt-8 text-[#D9B96C]">{locale === "ar" ? "الحجز عبر الموقع قريبًا" : "Online booking coming soon"}</p>}
         <WeddingPackageCards
           packages={packages}
           selectedId={selectedPackageId}
-          onSelect={(pkg) => {
+          onSelect={bookingsEnabled ? (pkg) => {
             setSelectedPackageId(pkg.id);
             setBookingOpen(true);
-          }}
+          } : undefined}
         />
       </div>
 
@@ -56,7 +58,7 @@ export function WeddingsPageClient({ packages }: WeddingsPageClientProps) {
       <WeddingFinalCTA />
 
       <WeddingBookingModal
-        open={bookingOpen}
+        open={bookingsEnabled && bookingOpen}
         onClose={() => setBookingOpen(false)}
         packages={packages}
         selectedPackageId={selectedPackageId}

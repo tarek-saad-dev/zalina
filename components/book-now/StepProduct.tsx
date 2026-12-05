@@ -50,6 +50,7 @@ interface StepProductProps {
   observatory: ObservatoryProduct | null;
   observatoryStatus: "loading" | "ready" | "error";
   onReloadObservatory: () => void;
+  allComingSoon?: boolean;
 }
 
 /** Never fabricate a price. If currencies differ, don't show a misleading "from" quote. */
@@ -72,7 +73,7 @@ export function StepProduct({
   dayUseProducts,
   onSetTicketChoice,
   observatoryAvailable,
-  observatory, observatoryStatus, onReloadObservatory,
+  observatory, observatoryStatus, onReloadObservatory, allComingSoon = false,
 }: StepProductProps) {
   const t = useTranslations("bookNow");
   const locale = useLocale();
@@ -107,16 +108,16 @@ export function StepProduct({
         </p>
         <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs" style={{ color: "rgba(249,243,232,0.7)" }}>
           <span className="inline-flex items-center gap-2"><Users size={14} style={{ color: GOLD }} />{t("products.perGuestHint")}</span>
-          <span className="inline-flex items-center gap-2"><Check size={14} style={{ color: GOLD }} />{t("products.realTimeHint")}</span>
+          {!allComingSoon && <span className="inline-flex items-center gap-2"><Check size={14} style={{ color: GOLD }} />{t("products.realTimeHint")}</span>}
         </div>
       </div>
 
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
         {PRODUCT_OPTIONS.map((option, index) => {
           const visual = VISUALS[option.id];
-          const soon = Boolean(option.comingSoon || (option.id === "observatory_experience" && !observatoryAvailable));
+          const soon = Boolean(allComingSoon || option.comingSoon || (option.id === "observatory_experience" && !observatoryAvailable));
           const isSelected = selected === option.id;
-          const price = option.id === "observatory_experience" && observatory ? { amount: Number(observatory.price_per_guest), currency: observatory.currency } : soon ? null : lowestPublishedPrice(dayUseProducts, option.id);
+          const price = soon ? null : option.id === "observatory_experience" && observatory ? { amount: Number(observatory.price_per_guest), currency: observatory.currency } : lowestPublishedPrice(dayUseProducts, option.id);
           const priceText = price
             ? formatMoneyAmount(price.amount, price.currency, rtl ? "ar" : "en")
             : null;
@@ -240,7 +241,7 @@ export function StepProduct({
       {observatoryStatus === "loading" && <p role="status">{t("observatoryDateGuests.loading")}</p>}
       {observatoryStatus === "error" && <button type="button" onClick={onReloadObservatory}>{t("observatoryDateGuests.tryAgain")}</button>}
       <p className="mx-auto mt-7 max-w-xl text-center text-xs leading-6" style={{ color: "rgba(249,243,232,0.52)" }}>
-        {t("products.availabilityNote")}
+        {allComingSoon ? (rtl ? "الحجز عبر الموقع قريبًا. تابعونا لمعرفة موعد الإتاحة." : "Online bookings are coming soon. Stay tuned for availability.") : t("products.availabilityNote")}
       </p>
     </section>
   );
