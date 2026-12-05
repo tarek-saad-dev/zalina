@@ -76,6 +76,9 @@ async function main() {
     for(const mode of ['closed','disabled','enabled','mock']) {
       if(interrupted) throw new Error('QA interrupted');
       await requireFree(3000);
+      // Each smoke run can change the catalog response; restore the fixture before readiness.
+      const reset = await fetch(fixture+'/__fixture', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'});
+      assert.equal(reset.status, 200, 'Fixture reset failed');
       const app=launch([resolve(root,'node_modules/next/dist/bin/next'),'dev','--hostname','127.0.0.1','--port','3000'],'next-'+mode,mode);
       try {
         await waitFor(base+'/api/v1/observatory',prove,[mock,app]);

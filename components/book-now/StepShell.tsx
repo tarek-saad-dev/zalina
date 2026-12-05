@@ -38,6 +38,7 @@ interface StepShellProps {
   observatory: ObservatoryProduct | null;
   observatoryAvailable: boolean;
   cabinStayTestEnabled?: boolean;
+  dayUseEnabled?: boolean;
   observatoryStatus: "loading" | "ready" | "error";
   onReloadObservatory: () => void;
   lanternOption: BookableTicketAddOn | null;
@@ -125,6 +126,7 @@ export function StepShell(props: StepShellProps) {
             onSetTicketChoice={props.onSetTicketChoice}
             observatoryAvailable={props.observatoryAvailable}
             cabinStayTestEnabled={props.cabinStayTestEnabled}
+            dayUseEnabled={props.dayUseEnabled}
             observatory={props.observatory}
             observatoryStatus={props.observatoryStatus}
             onReloadObservatory={props.onReloadObservatory}

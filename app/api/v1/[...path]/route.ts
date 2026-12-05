@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { isWebsiteBookingCreateBlocked, isWebsiteMockPaymentBlocked, websiteMockBookingsEnabled } from "@/lib/api/website-booking-sales";
-import { isObservatoryCreateBlocked } from "@/lib/api/observatory-sales";
+import { isWebsiteProductCreateBlocked, isWebsiteMockPaymentBlocked } from "@/lib/api/website-booking-sales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +47,7 @@ async function proxy(req: NextRequest, pathParts: string[]) {
 
     if (req.method !== "GET" && req.method !== "HEAD") {
       const body = await req.text();
-      if (isWebsiteBookingCreateBlocked(req.method, pathParts) || isObservatoryCreateBlocked(req.method, pathParts, body, websiteMockBookingsEnabled() ? "true" : process.env.OBSERVATORY_SALES_ENABLED) || isWebsiteMockPaymentBlocked(req.method,pathParts,body)) {
+      if (isWebsiteProductCreateBlocked(req.method, pathParts, body) || isWebsiteMockPaymentBlocked(req.method,pathParts,body)) {
         return NextResponse.json({ success: false, message: "Booking unavailable." }, { status: 403, headers: privacyHeaders });
       }
       init.body = body;

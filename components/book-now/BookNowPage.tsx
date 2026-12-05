@@ -24,15 +24,16 @@ import { productsForTicketChoice } from "./ticketProducts";
 interface BookNowPageProps {
   catalog: BookingCatalog;
   observatorySalesEnabled?: boolean;
+  policy?: { day_use: boolean; observatory: boolean; bubble_stay: boolean; wedding: boolean };
   mockMode?: boolean;
 }
 
-export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode = false }: BookNowPageProps) {
+export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode = false, policy }: BookNowPageProps) {
   const t = useTranslations("bookNow");
   const locale = useBookingLocale();
   const observatoryQuery = useObservatoryProduct(locale);
   const observatory = observatoryQuery.product;
-  const observatoryAvailable = observatorySalesEnabled && observatoryQuery.status === "ready" && observatory != null;
+  const observatoryAvailable = (policy?.observatory ?? observatorySalesEnabled) && observatoryQuery.status === "ready" && observatory != null;
   const dayUseQuery = useDayUseSettings({
     enabled: true,
     locale,
@@ -227,13 +228,14 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   // Ticket cards are the action; don't require a second Continue click.
   const handleChooseTicket = (choice: Parameters<typeof setTicketChoice>[0]) => {
     if (hasActiveHold || isBusy || checkingObservatory.current || dateFlight.current) return;
+    if (policy && !policy[choice === "cabin_stay" ? "bubble_stay" : choice === "observatory_experience" ? "observatory" : "day_use"]) return;
     setTicketChoice(choice);
     nextStep();
     scrollToBookingTop();
   };
 
   const handleNext = async () => {
-    if (hasActiveHold || isBusy || checkingObservatory.current || !productSelectionValid) return;
+    if (hasActiveHold || isBusy || checkingObservatory.current || !productSelectionValid || (policy && state.productType && !policy[state.productType])) return;
     if (proceed) {
       if (dateFlight.current) return;
       if (["date_guests","dates_guests"].includes(currentStep.id) && !await verifyDates()) return;
@@ -304,6 +306,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   };
   const handleCheckoutCta = async () => {
     if (checkingObservatory.current || isBusy || dateFlight.current) return;
+    if (!checkout.booking && policy && state.productType && !policy[state.productType]) return;
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
@@ -443,7 +446,8 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
                   allDayUseProducts={dayUseQuery.products}
                   observatory={observatory}
                   observatoryAvailable={observatoryAvailable}
-                  cabinStayTestEnabled={mockMode && accommodationTypes.length>0}
+                  cabinStayTestEnabled={(policy?.bubble_stay ?? mockMode) && accommodationTypes.length>0}
+                  dayUseEnabled={policy?.day_use ?? true}
                   observatoryStatus={observatoryQuery.status}
                   onReloadObservatory={() => void observatoryQuery.reload()}
                   lanternOption={lanternOption}

@@ -18,3 +18,28 @@ export function isWebsiteMockPaymentBlocked(method:string,path:string[],body:str
     return !parsed || typeof parsed!=="object" || Array.isArray(parsed) || (parsed as Record<string,unknown>).gateway!=="mock";
   }catch{return true;}
 }
+
+export type WebsiteProduct = "event" | "day_use" | "observatory" | "bubble_stay" | "wedding";
+const flags: Record<WebsiteProduct, string> = {
+  event: "WEBSITE_BOOKING_EVENTS_ENABLED", day_use: "WEBSITE_BOOKING_DAY_USE_ENABLED",
+  observatory: "WEBSITE_BOOKING_OBSERVATORY_ENABLED", bubble_stay: "WEBSITE_BOOKING_CABIN_STAY_ENABLED",
+  wedding: "WEBSITE_BOOKING_WEDDINGS_ENABLED",
+};
+export function websiteBookingPolicy(env: NodeJS.ProcessEnv = process.env): Record<WebsiteProduct, boolean> {
+  const mock = env.WEBSITE_BOOKINGS_ENABLED === "mock" && env.NEXT_PUBLIC_PAYMENT_GATEWAY === "mock";
+  const master = env.WEBSITE_BOOKINGS_ENABLED === "true" || mock;
+  return Object.fromEntries((Object.keys(flags) as WebsiteProduct[]).map(type => {
+    const flag = env[flags[type]];
+    const fallback = mock || (type === "observatory" ? env.OBSERVATORY_SALES_ENABLED === "true" : type !== "bubble_stay");
+    return [type, master && (flag === undefined ? fallback : flag === "true")];
+  })) as Record<WebsiteProduct, boolean>;
+}
+export function isWebsiteProductCreateBlocked(method: string, path: string[], body: string, policy = websiteBookingPolicy()): boolean {
+  if (method !== "POST" || path.length !== 1 || path[0] !== "bookings") return false;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return true;
+    const type = (parsed as Record<string, unknown>).product_type;
+    return typeof type !== "string" || !Object.prototype.hasOwnProperty.call(policy, type) || !policy[type as WebsiteProduct];
+  } catch { return true; }
+}

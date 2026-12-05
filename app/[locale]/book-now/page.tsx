@@ -1,4 +1,4 @@
-import { websiteBookingsEnabled, websiteMockBookingsEnabled } from "@/lib/api/website-booking-sales";
+import { websiteBookingsEnabled, websiteMockBookingsEnabled, websiteBookingPolicy } from "@/lib/api/website-booking-sales";
 import { BookingComingSoon } from "@/components/book-now/BookingComingSoon";
 import { setRequestLocale } from "next-intl/server";
 import { BookNowPage } from "@/components/book-now/BookNowPage";
@@ -57,5 +57,5 @@ export default async function BookNow({ params }: Props) {
   };
 
   const mockMode=websiteMockBookingsEnabled();
-  return <BookNowPage catalog={catalog} mockMode={mockMode} observatorySalesEnabled={mockMode || process.env.OBSERVATORY_SALES_ENABLED === "true"} />;
+  return <BookNowPage catalog={catalog} mockMode={mockMode} policy={websiteBookingPolicy()} />;
 }
