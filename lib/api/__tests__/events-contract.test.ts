@@ -26,6 +26,14 @@ describe("event contract", () => {
     expect(eventQuantitiesValid([pkg, pkg], { 1: 1 }, 4)).toBe(false);
     expect(eventQuantitiesValid([pkg], { "1": 1, "01": 1 }, 4)).toBe(false);
   });
+  it("allows explicit unlimited shared capacity but still enforces package limits and safe quantities", () => {
+    const pkg = { id: 6, guests_per_package: 1, is_purchasable: true, remaining_units: null, max_purchasable_units: null };
+    expect(eventQuantitiesValid([pkg],{6:50},null,true)).toBe(true);
+    expect(eventQuantitiesValid([pkg],{6:50},null,false)).toBe(false);
+    expect(eventQuantitiesValid([{...pkg,max_purchasable_units:2}],{6:3},null,true)).toBe(false);
+    expect(eventQuantitiesValid([pkg],{6:3},2,true)).toBe(false);
+    expect(eventQuantitiesValid([pkg],{6:0},null,true)).toBe(false);
+  });
   it("posts only the exact event fields", async () => {
     process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.test";
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, data: { booking_reference: "R" } }), { status: 201 }));

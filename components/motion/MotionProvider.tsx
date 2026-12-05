@@ -54,8 +54,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [capability, setCapability] = useState<DeviceCapability>(() =>
-    typeof window === "undefined"
-      ? {
+    ({
           tier: "desktop" as const,
           prefersSmoothScroll: false,
           canHover: true,
@@ -64,8 +63,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
           allowPinning: true,
           allowHorizontalScrollStory: true,
           allowContinuousDecoration: true,
-        }
-      : getDeviceCapability()
+        })
   );
 
   useEffect(() => {

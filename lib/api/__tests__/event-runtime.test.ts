@@ -36,6 +36,16 @@ describe("render-safe event content", () => {
     expect(isEventLanding({ ...landing, packages: [{ ...pkg, description_ar: [] }] })).toBe(false);
     expect(isEventLanding({ ...landing, gallery: [{ url: null, sort_order: {} }] })).toBe(false);
   });
+  it("accepts published unlimited editions with sparse display fields and single-day metadata", () => {
+    const { gallery, event_starts_at, event_ends_at, admission_opens_at, admission_closes_at, sales_opens_at, sales_closes_at, ...rest } = landing;
+    const unlimited = { ...rest, remaining_guest_capacity:null, unlimited:true, date_availability:[], schedule_meta:{resolved_visit_date:"2026-12-31",visit_date_required:false,is_single_day:true,is_multi_day:false,timezone:"Africa/Cairo"}, packages:[{...pkg,image_url:undefined}] };
+    expect(isEventLanding(unlimited)).toBe(true);
+    expect(isEventLanding({...unlimited,unlimited:false})).toBe(false);
+    expect(isEventLanding({...unlimited,unlimited:undefined})).toBe(false);
+    expect(isEventLanding({...unlimited,schedule_meta:{resolved_visit_date:"2026-02-31"}})).toBe(false);
+    expect(isEventAvailability({availability_state:"booking_open",sales_enabled:true,remaining_guest_capacity:null,unlimited:true,packages:[]})).toBe(true);
+    expect(isEventAvailability({availability_state:"booking_open",sales_enabled:true,remaining_guest_capacity:null,packages:[]})).toBe(false);
+  });
   it("rejects malformed booking line items and edition titles", () => {
     const booking = { product_type: "event", booking_reference: "BK-1", booking_code: "CODE", status: "confirmed", total: "100.00", currency: "EGP", guests: 2, hold_expires_at: null, payment_expires_at: null };
     const item = { package_id: 1, package_name_en: "Table", package_name_ar: "طاولة", quantity_purchased: 1, quantity_active: 1, guests_per_package: 2, applied_unit_price: "100.00", line_subtotal: "100.00" };

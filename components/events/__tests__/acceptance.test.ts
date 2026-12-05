@@ -58,6 +58,17 @@ describe("Event screen acceptance", () => {
     expect(text()).toContain(state === "archived" ? "Event archived" : state === "cancelled" ? "Event cancelled" : state === "sold_out" ? "Sold out" : state === "sales_closed" ? "Sales closed" : state === "sales_not_open" ? "Sales have not opened" : "Booking open");
     if (state === "archived" || state === "cancelled") expect(text()).not.toContain("Package 1");
   });
+  it.each(["en","ar"] as const)("renders unlimited single-day packages and enables quantity selection (%s)", async locale => {
+    storage(); mocks.availability.mockResolvedValue({...available,remaining_guest_capacity:null,unlimited:true});
+    const edition = {...event,remaining_guest_capacity:null,unlimited:true,currency:"USD",packages:[pkg(1,"300.00"),pkg(2,"500.00")],schedule_meta:{resolved_visit_date:"2026-12-31",is_single_day:true,visit_date_required:false},date_availability:[]};
+    await act(async()=>{rendered=create(React.createElement(EventLanding,{event:edition,locale,preview:false}));});
+    expect(text()).toContain("300.00");expect(text()).toContain("500.00");
+    const inputs=rendered!.root.findAllByType("input").filter(i=>i.props.type==="number");
+    expect(inputs).toHaveLength(2);
+    act(()=>inputs[0].props.onChange({target:{value:"50"}}));
+    expect(text()).toContain("15000.00");
+    expect(mocks.createBooking).not.toHaveBeenCalled();
+  });
   it("allows only one availability refresh while a request is pending", async () => {
     storage();
     let finish!: (value: EventAvailability) => void;

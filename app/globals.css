@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Inter:wght@300;400;500;600&family=Alexandria:wght@300;400;500;600;700&display=swap");
+/* Optional webfonts load independently in the locale layout, never through the critical CSS chunk. */
 
 /* Arabic display face — same as Cut Salon; headings only, not long UI copy */
 @font-face {
