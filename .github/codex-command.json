@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
-  "number": 55,
+  "action": "EXECUTE",
+  "number": 66,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-55-final-review-b95031f"
+  "request_id": "issue-66-integrate-event-restrictions-1"
 }
