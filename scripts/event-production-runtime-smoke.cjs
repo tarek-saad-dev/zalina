@@ -121,11 +121,13 @@ async function inspectLiveContract(){
     assert.equal(await page.locator('.event-package-card').count(),data.packages.filter(p=>p.is_active).length);
     const details=page.locator('.event-landing-hero__details');
     assert.equal(await details.locator('small').filter({hasText:/^(THE TIME|الوقت)$/}).count(),0);
-    for(const selector of ['.event-landing-hero__details','.event-info-panel','.event-schedule-section','.event-countdown-copy']){
+    for(const selector of ['.event-landing-hero__details','.event-info-panel','.event-countdown-copy']){
       const nodes=page.locator(selector);
       for(const value of await nodes.allTextContents())assert.doesNotMatch(value,/[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}/,'No displayed clock time in '+selector);
     }
-    for(const dateNode of await page.locator('.event-schedule-card time').all())assert.ok((await dateNode.innerText()).trim().length>0);
+    assert.equal(await page.locator('.event-schedule-section, .event-schedule-card').count(),0);
+    assert.equal(await page.locator('.event-journey-nav a[href="#event-schedule-title"]').count(),0);
+    assert.equal(await page.locator('.event-journey-nav a[href="#event-packages"]').count(),1);
     console.log('PASS date-only presentation '+locale+' '+width);
     if(data.purchase_enabled&&av?.sales_enabled)await page.locator('.event-quantity-stepper input').first().waitFor({timeout:20000});
     for(const pkg of data.packages.filter(p=>p.is_active)){
