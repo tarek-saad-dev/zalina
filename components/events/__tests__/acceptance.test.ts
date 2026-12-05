@@ -75,6 +75,10 @@ describe("Event screen acceptance", () => {
     expect(text()).toContain(locale==="ar"?"الحجز قريبًا":"Booking coming soon");
     expect(text()).toContain(locale==="ar"?"باقة 1":"Package 1");
     expect(rendered!.root.findAllByType("form")).toHaveLength(0);
+    const packages = rendered!.root.findAllByType("section").find(node=>node.props.id==="event-packages");
+    expect(packages).toBeDefined();
+    expect(packages?.props.onSubmit).toBeUndefined();
+    expect(text()).toContain(locale==="ar"?"استكشف الباقات":"Explore the packages");
     expect(rendered!.root.findAllByType("input")).toHaveLength(0);
     expect(mocks.availability).not.toHaveBeenCalled();
     expect(mocks.createBooking).not.toHaveBeenCalled();

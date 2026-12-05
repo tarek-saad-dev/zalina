@@ -14,6 +14,18 @@ import { EventSchedule, getEventSchedule } from "./EventSchedule";
 import { EventCountdown } from "./EventCountdown";
 import { EventGallery } from "./EventGallery";
 
+/** Preserve package browsing without mounting a submit-capable form when sales are paused. */
+function EventPackagesContainer({ enabled, busy, onSubmit, children }: {
+  enabled: boolean;
+  busy: boolean;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  children: React.ReactNode;
+}) {
+  return enabled
+    ? <form id="event-packages" onSubmit={onSubmit} className="event-booking-form" aria-busy={busy}>{children}</form>
+    : <section id="event-packages" className="event-booking-form" aria-labelledby="event-package-heading">{children}</section>;
+}
+
 export function EventLanding({ event, locale, preview, bookingsEnabled = true }: { event: EventEdition | EventStatusOnly; locale: string; preview: boolean; bookingsEnabled?: boolean }) {
   const pageRef = useRef<HTMLElement>(null);
   useEventLandingMotion(pageRef, event.slug);
@@ -48,16 +60,16 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
   const [uncertain, setUncertain] = useState(false);
   const lockKey = `event-create-uncertain:${event.slug}`;
   useEffect(() => {
-    if (preview) return;
+    if (preview || !bookingsEnabled) return;
     try {
       if (sessionStorage.getItem(lockKey)) { setUncertain(true); setDisabled(true); }
     } catch {
       setDisabled(true);
       setMessage(ar ? "الحجز غير متاح عند تعطيل التخزين في المتصفح." : "Booking is unavailable when browser storage is disabled.");
     }
-  }, [lockKey, preview, ar]);
+  }, [lockKey, preview, ar, bookingsEnabled]);
   async function refreshAvailability() {
-    if (availabilityFlight.current || Date.now() < retryDeadline.current) return null;
+    if (!bookingsEnabled || availabilityFlight.current || Date.now() < retryDeadline.current) return null;
     availabilityFlight.current = true;
     setRefreshing(true);
     try { const next = await getEventAvailability(event.slug, locale); setAvailability(next); retryDeadline.current = 0; setRetryUntil(0); return next; }
@@ -181,11 +193,11 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
           <h2 id="event-gallery-title">{ar ? "معرض الفعالية" : "Event gallery"}</h2>
           <EventGallery key={event.slug} images={gallery} ar={ar} preview={preview}/>
         </section>}
-        <form id="event-packages" onSubmit={submit} className="event-booking-form" aria-busy={busy}>
+        <EventPackagesContainer enabled={bookingsEnabled && !preview} busy={busy} onSubmit={submit}>
           <div data-event-reveal className="event-booking-intro">
-            <div className="event-eyebrow"><span aria-hidden="true"/>{ar ? "احجز تجربتك" : "Your experience"}</div>
-            <h2>{ar ? "اختر باقاتك" : "Choose your packages"}</h2><div className="event-editorial-rule" aria-hidden="true"/>
-            <p>{ar ? "اختر باقة واحدة أو أكثر وحدد الكميات المناسبة لمجموعتك." : "Choose one or more packages and select the quantities for your group."}</p>
+            <div className="event-eyebrow"><span aria-hidden="true"/>{bookingsEnabled && !preview ? (ar ? "احجز تجربتك" : "Your experience") : (ar ? "تجارب زالينا" : "Zalina experiences")}</div>
+            <h2 id="event-package-heading">{bookingsEnabled && !preview ? (ar ? "اختر باقاتك" : "Choose your packages") : (ar ? "استكشف الباقات" : "Explore the packages")}</h2><div className="event-editorial-rule" aria-hidden="true"/>
+            <p>{bookingsEnabled && !preview ? (ar ? "اختر باقة واحدة أو أكثر وحدد الكميات المناسبة لمجموعتك." : "Choose one or more packages and select the quantities for your group.") : preview ? (ar ? "معاينة الباقات فقط." : "Package preview only.") : (ar ? "الحجز عبر الموقع قريبًا. يمكنك الاطلاع على تفاصيل الباقات الآن." : "Online bookings are coming soon. Explore the package details for now.")}</p>
           </div>
           <div className={`event-booking-grid${allowed ? " event-booking-grid--checkout" : ""}`}>
             <div className="event-package-list">
@@ -235,7 +247,7 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true }:
             </aside>}
           </div>
           {message && <p role="alert" className="event-landing-alert">{message}</p>}
-        </form>
+        </EventPackagesContainer>
         {allowed && hasSelection && <div className="event-mobile-reservation" aria-label={ar ? "ملخص سريع للحجز" : "Quick reservation summary"}><div><span>{ar ? "الإجمالي التقديري" : "Estimated total"}</span><strong>{estimate ?? "—"} <small>{event.currency}</small></strong></div><a href="#event-order-summary" className="event-landing-primary">{ar ? "راجع حجزك" : "Review booking"}<ArrowRight size={16} className="rtl:-scale-x-100" aria-hidden="true"/></a></div>}
       </div>}
       <footer className="event-landing-footer"><span>ZALINA ARABIAN VILLAGE</span><span>{ar ? "الأقصر، مصر" : "Luxor, Egypt"}</span></footer>
