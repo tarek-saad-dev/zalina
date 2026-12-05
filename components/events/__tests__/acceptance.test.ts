@@ -87,6 +87,12 @@ describe("Event screen acceptance", () => {
     expect(rendered!.root.findAllByType("a").map(a=>a.props.href)).toEqual([`/${locale}/events/sample`]);
   });
   it.each(["en","ar"] as const)("renders dates only in event hero and details, without the timeline (%s)", async locale => {
+    // This acceptance suite uses Node + react-test-renderer, not a DOM.
+    // Supply only the visibility event API used by the real countdown.
+    const visibilityEvents = new EventTarget();
+    const addVisibilityListener = vi.spyOn(visibilityEvents, "addEventListener");
+    const removeVisibilityListener = vi.spyOn(visibilityEvents, "removeEventListener");
+    vi.stubGlobal("document", visibilityEvents);
     const ar = locale === "ar";
     const start = "2026-12-30T22:00:00Z"; // 31 December midnight in Cairo.
     const end = "2026-12-31T21:00:00Z";
@@ -114,7 +120,13 @@ describe("Event screen acceptance", () => {
     expect(nav.findAllByType("a").map(a=>a.props.href)).toContain("#event-packages");
     expect(nav.findAllByType("a").map(a=>a.props.href)).not.toContain("#event-schedule-title");
     expect(rendered!.root.findAllByType("form")).toHaveLength(0);
+    expect(mocks.availability).not.toHaveBeenCalled();
     expect(mocks.createBooking).not.toHaveBeenCalled();
+    expect(addVisibilityListener).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+    // Explicitly verify cleanup before afterEach restores the stubbed document.
+    act(()=>rendered!.unmount());
+    rendered = undefined;
+    expect(removeVisibilityListener).toHaveBeenCalledWith("visibilitychange", addVisibilityListener.mock.calls[0][1]);
   });
   it("allows only one availability refresh while a request is pending", async () => {
     storage();
