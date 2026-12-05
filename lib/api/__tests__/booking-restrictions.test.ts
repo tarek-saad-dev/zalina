@@ -62,6 +62,14 @@ describe("restriction calendar semantics and errors",()=>{
     expect(result.map(x=>x.date)).toEqual(["2026-12-30","2027-04-01"]);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it("rejects mismatched response identity and invalid restricted dates",async()=>{
+    const base={product_type:"day_use",timezone:"Africa/Cairo",from:"2026-12-01",to:"2026-12-31",restricted_dates:[]};
+    const entry={date:"2026-12-31",available:false,reason_code:"EVENT_BOOKING_RESTRICTED",message:"Restricted"};
+    for(const data of [{...base,product_type:"wedding"},{...base,timezone:"UTC"},{...base,to:"2027-01-01"},{...base,restricted_dates:[entry,entry]},{...base,restricted_dates:[{...entry,date:"2027-01-01"}]},{...base,restricted_dates:[{...entry,available:true}]}]){
+      vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,data}))));
+      await expect(getBookingRestrictions("day_use","2026-12-01","2026-12-31","en")).rejects.toThrow();
+    }
+  });
   it("preserves the exact structured booking rejection code and affected nights",async()=>{
     vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({success:false,code:"EVENT_BOOKING_RESTRICTED",message:"Choose another date",errors:{date:["2026-12-31"]}}),{status:409})));
     const error=await apiFetch("/bookings",{method:"POST",body:{product_type:"bubble_stay"}}).catch(e=>e);

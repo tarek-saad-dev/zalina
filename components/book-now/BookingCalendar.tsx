@@ -154,7 +154,7 @@ export function BookingCalendar({
       if (checkIn && iso <= checkIn) {
         // if they clicked before or on checkIn, restart
         onSelectRange?.(iso, null);
-        } else {
+      } else {
         onSelectRange?.(checkIn!, iso);
       }
     }

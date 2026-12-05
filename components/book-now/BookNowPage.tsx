@@ -99,6 +99,8 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   const [restrictionNotice,setRestrictionNotice]=useState("");
   const [checkingDates,setCheckingDates]=useState(false);
   const dateFlight=useRef(false);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const operationLocked = useRef(false);
   const checkingObservatory = useRef(false);
 
@@ -222,7 +224,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
 
   // Ticket cards are the action; don't require a second Continue click.
   const handleChooseTicket = (choice: Parameters<typeof setTicketChoice>[0]) => {
-    if (hasActiveHold || isBusy || checkingObservatory.current) return;
+    if (hasActiveHold || isBusy || checkingObservatory.current || dateFlight.current) return;
     setTicketChoice(choice);
     nextStep();
     scrollToBookingTop();
@@ -268,13 +270,13 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
     try{
       const range=product==="bubble_stay" ? occupiedNightRange(intent.bubbleStay.checkIn!,intent.bubbleStay.checkOut!) : {from:intent.dayUse.visitDate!,to:intent.dayUse.visitDate!};
       const blocked=await verifyRestrictionRange(product,range.from,range.to,locale);
-      if(latestState.current!==intent)return false;
+      if(!mounted.current||latestState.current!==intent)return false;
       if(blocked.length){returnToDates(product==="bubble_stay"?restrictionMessage(locale,true):blocked[0].message||restrictionMessage(locale));return false;}
       return true;
     }catch{
-      if(latestState.current===intent)setRestrictionNotice(locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again.");
+      if(mounted.current&&latestState.current===intent)setRestrictionNotice(locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again.");
       return false;
-    }finally{dateFlight.current=false;setCheckingDates(false);}
+    }finally{dateFlight.current=false;if(mounted.current)setCheckingDates(false);}
   };
   const [quoteChange, setQuoteChange] = useState<{ oldPrice: string; oldCurrency: string; newPrice: string; newCurrency: string } | null>(null);
   const [supportConfirmed, setSupportConfirmed] = useState(false);
@@ -315,7 +317,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
       const intent = state;
       try {
         const fresh = await observatoryQuery.reload();
-        if (latestState.current !== intent || !fresh || !observatory || fresh.id !== observatory.id) return;
+        if (!mounted.current || latestState.current !== intent || !fresh || !observatory || fresh.id !== observatory.id) return;
         if (fresh.price_per_guest !== observatory.price_per_guest || fresh.currency !== observatory.currency) {
           setQuoteChange({ oldPrice: observatory.price_per_guest, oldCurrency: observatory.currency, newPrice: fresh.price_per_guest, newCurrency: fresh.currency });
           return;

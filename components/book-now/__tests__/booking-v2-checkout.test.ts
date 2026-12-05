@@ -757,6 +757,35 @@ describe("Observatory payment recovery gate", () => {
 });
 
 describe("event restriction checkout rejection",()=>{
+  afterEach(()=>vi.unstubAllGlobals());
+  it.each([false,true])("releases only the matching Observatory attempt after definite rejection (changed=%s)",async changed=>{
+    const values=new Map<string,string>();
+    const key="zalina.observatory.create.pending";
+    const replacement=JSON.stringify({version:2,attemptId:"another-attempt"});
+    vi.stubGlobal("window",{localStorage:{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)}});
+    vi.stubGlobal("navigator",{locks:{request:async (_:string,__:unknown,callback:(lock:object)=>unknown)=>callback({})}});
+    const create=vi.fn(async()=>{
+      expect(JSON.parse(values.get(key)!).version).toBe(2);
+      if(changed)values.set(key,replacement);
+      throw new ApiError("Choose another date",409,{date:["2099-12-15"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");
+    });
+    const pay=vi.fn(),onEventRestriction=vi.fn();
+    const runner=new BookingCheckoutRunner({createObservatory:create,pay,onEventRestriction});
+    const state={...dayUseReady(),productType:"observatory" as const,dayUse:{productId:null,visitDate:"2099-12-15",guests:2}};
+    await runner.reserveAndPay(state,TYPES);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(pay).not.toHaveBeenCalled();
+    expect(runner.state.booking).toBeNull();
+    if(changed){
+      expect(values.get(key)).toBe(replacement);
+      expect(runner.state.error?.kind).toBe("network");
+      expect(onEventRestriction).not.toHaveBeenCalled();
+    }else{
+      expect(values.has(key)).toBe(false);
+      expect(runner.state.error?.kind).toBe("event_restriction");
+      expect(onEventRestriction).toHaveBeenCalledWith("Choose another date");
+    }
+  });
   it.each(["day_use","bubble_stay"] as const)("does not pay or treat a restricted %s date as inventory conflict",async product=>{
     const rejected=vi.fn(async()=>{throw new ApiError("Choose another date",409,{date:["2026-12-10"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");});
     const pay=vi.fn(),onEventRestriction=vi.fn(),onBubbleConflict=vi.fn();
