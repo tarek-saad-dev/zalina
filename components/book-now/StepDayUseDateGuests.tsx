@@ -169,6 +169,8 @@ export function StepDayUseDateGuests({
       <div className="grid gap-8 lg:grid-cols-2">
         <BookingCalendar
           mode="single"
+          restrictionProduct={state.productType === "observatory" ? "observatory" : "day_use"}
+          onRestrictedSelection={() => onSetVisitDate(null)}
           selectedDate={state.dayUse.visitDate}
           onSelectDate={(date) => onSetVisitDate(date)}
           minDate={getBookingMinDate()}

@@ -73,6 +73,8 @@ export function StepBubbleStayDatesGuests({
         <div>
           <BookingCalendar
             mode="range"
+            restrictionProduct="bubble_stay"
+            onRestrictedSelection={() => onSetBubbleStayDates({checkIn:null,checkOut:null})}
             checkIn={checkIn}
             checkOut={checkOut}
             onSelectRange={(from, to) =>

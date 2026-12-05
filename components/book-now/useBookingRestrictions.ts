@@ -10,6 +10,8 @@ export function useBookingRestrictions(product:RestrictionProduct|null,from:stri
   const [result,setResult]=useState<Result|null>(null);
   const [retryWait,setRetryWait]=useState(0);
   const key=enabled&&product&&from&&to?JSON.stringify([product,from,to,locale,attempt]):null;
+  const [observedKey,setObservedKey]=useState(key);
+  if(observedKey!==key){setObservedKey(key);setResult(null);setRetryWait(0);}
   useEffect(()=>{
     if (!key||!product||!from||!to) return;
     let active=true;

@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { cairoToday, calendarMonthRange, occupiedNightRange, restrictionMessage, type RestrictionProduct } from "@/lib/api/booking-restrictions";
+import { useBookingRestrictions } from "./useBookingRestrictions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useBookingLocale } from "./useBookingLocale";
 
 interface BookingCalendarProps {
   mode: "single" | "range";
+  restrictionProduct: RestrictionProduct;
+  onRestrictedSelection: () => void;
   selectedDate?: string | null;
   checkIn?: string | null;
   checkOut?: string | null;
@@ -50,6 +54,8 @@ function isBetween(iso: string, a: string, b: string): boolean {
 
 export function BookingCalendar({
   mode,
+  restrictionProduct,
+  onRestrictedSelection,
   selectedDate,
   checkIn,
   checkOut,
@@ -62,7 +68,7 @@ export function BookingCalendar({
   const locale = useBookingLocale();
   const intlLocale = locale === "ar" ? "ar-EG" : "en-US";
 
-  const today = toLocalISO(new Date());
+  const today = cairoToday();
   const effectiveMin = minDate ?? today;
   const initialView = parseIsoDateParts(effectiveMin);
 
@@ -70,9 +76,31 @@ export function BookingCalendar({
 
   const [viewYear, setViewYear] = useState(() => initialView.year);
   const [viewMonth, setViewMonth] = useState(() => initialView.monthIndex);
-  const [rangePick, setRangePick] = useState<"in" | "out">(
-    checkIn && !checkOut ? "out" : "in"
-  );
+  const rangePick = checkIn && !checkOut ? "out" : "in";
+  const reasonId = useId();
+  const [notice,setNotice] = useState("");
+  const month = calendarMonthRange(viewYear,viewMonth+1);
+  const stay = mode === "range" && checkIn && checkOut && checkOut > checkIn ? occupiedNightRange(checkIn,checkOut) : null;
+  // Include the selected nights and the candidate checkout window, even across months.
+  const selectedStart = mode==="single" ? selectedDate : checkIn;
+  const selectedEnd = stay?.to ?? selectedStart;
+  const from = selectedStart && selectedStart < month.from ? selectedStart : month.from;
+  const to = selectedEnd && selectedEnd > month.to ? selectedEnd : month.to;
+  const restrictions = useBookingRestrictions(restrictionProduct,from,to,locale);
+  const restricted = useMemo(()=>new Map(restrictions.dates.map(d=>[d.date,d.message])),[restrictions.dates]);
+  const ready=restrictions.status==="ready";
+  const selectedBlocked=Boolean(ready&&selectedStart&&restrictions.dates.some(d=>d.date>=selectedStart&&d.date<=(selectedEnd??selectedStart)));
+  useEffect(()=>{
+    if(selectedBlocked){setNotice(restrictionMessage(locale,mode==="range"));onRestrictedSelection();}
+  },[selectedBlocked,locale,mode,onRestrictedSelection]);
+  function eventReason(iso:string):string|undefined {
+    if(mode==="range"&&rangePick==="out"&&checkIn&&iso>checkIn){
+      const affected=restrictions.dates.find(d=>d.date>=checkIn&&d.date<iso);
+      return affected ? restrictionMessage(locale,true) : undefined;
+    }
+    return restricted.has(iso) ? restricted.get(iso)||restrictionMessage(locale) : undefined;
+  }
+  const disabledDay=(iso:string)=>!ready||iso<effectiveMin||unavailable.has(iso)||Boolean(eventReason(iso));
 
   const weekdays = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(intlLocale, { weekday: "short" });
@@ -110,7 +138,8 @@ export function BookingCalendar({
   }, [viewYear, viewMonth]);
 
   function handleDay(iso: string) {
-    if (iso < effectiveMin || unavailable.has(iso)) return;
+    if (disabledDay(iso)) return;
+    setNotice("");
 
     if (mode === "single") {
       onSelectDate?.(iso);
@@ -120,23 +149,20 @@ export function BookingCalendar({
     // range mode
     if (rangePick === "in" || (checkIn && checkOut)) {
       onSelectRange?.(iso, null);
-      setRangePick("out");
     } else {
       // picking checkout
       if (checkIn && iso <= checkIn) {
         // if they clicked before or on checkIn, restart
         onSelectRange?.(iso, null);
-        setRangePick("out");
-      } else {
+        } else {
         onSelectRange?.(checkIn!, iso);
-        setRangePick("in");
       }
     }
   }
 
   function getDayStyle(iso: string | null): React.CSSProperties {
     if (!iso) return {};
-    const isDisabled = iso < effectiveMin || unavailable.has(iso);
+    const isDisabled = disabledDay(iso);
     const isToday = iso === today;
     const isCheckIn = iso === checkIn;
     const isCheckOut = iso === checkOut;
@@ -146,6 +172,7 @@ export function BookingCalendar({
         ? isBetween(iso, checkIn, checkOut)
         : false;
 
+    if (isDisabled) return { color: TEXT_DIM, cursor: "not-allowed", opacity: 0.4, border: "none" };
     if (isCheckIn || isCheckOut || isSelected) {
       return {
         background: `linear-gradient(135deg, rgba(212,175,55,0.88) 0%, rgba(232,199,102,0.88) 100%)`,
@@ -272,7 +299,7 @@ export function BookingCalendar({
           if (!iso) {
             return <div key={`empty-${idx}`} />;
           }
-          const isDisabled = iso < effectiveMin || unavailable.has(iso);
+          const isDisabled = disabledDay(iso);
           const dayStyle = getDayStyle(iso);
           const isCheckIn = iso === checkIn;
           const isCheckOut = iso === checkOut;
@@ -297,7 +324,11 @@ export function BookingCalendar({
               key={iso}
               onClick={() => handleDay(iso)}
               disabled={isDisabled}
+              type="button"
               aria-label={iso}
+              aria-describedby={eventReason(iso) ? reasonId : undefined}
+              title={eventReason(iso)}
+              data-restriction-reason={eventReason(iso) ? "EVENT_BOOKING_RESTRICTED" : undefined}
               aria-pressed={
                 mode === "single"
                   ? iso === selectedDate
@@ -333,6 +364,12 @@ export function BookingCalendar({
         })}
       </div>
 
+      <div id={reasonId} role="status" aria-live="polite" className="mt-3 text-xs leading-relaxed" style={{color:TEXT_MUTED}}>
+        {notice || (restrictions.status==="loading" ? (locale==="ar"?"جارٍ التحقق من التواريخ…":"Checking available dates…") :
+          restrictions.status==="error" ? (locale==="ar"?"تعذر التحقق من التواريخ. حاول مرة أخرى.":"Unable to verify dates. Please try again.") :
+          restrictions.dates.length>0 ? restrictionMessage(locale,mode==="range") : "")}
+      </div>
+      {restrictions.status==="error" && <button type="button" disabled={restrictions.retryWait>0} onClick={restrictions.refresh} className="mt-2 text-sm underline" style={{color:GOLD}}>{locale==="ar"?"إعادة المحاولة":"Try again"}</button>}
       {/* Range hint */}
       {mode === "range" && (
         <p
