@@ -106,7 +106,7 @@ export function WeddingPlanner({
 
   const canCheck = selected != null && Boolean(date) && guestsValid;
 
-  const showGuestDetails = availability?.available === true && canCheck;
+  const showGuestDetails = availability?.available === true && canCheck && !availLoading;
 
   const runAvailability = useCallback(
     async (pkg: WeddingPackage, weddingDate: string, guestCount: number) => {
@@ -129,6 +129,9 @@ export function WeddingPlanner({
           { signal: controller.signal }
         );
         if (seq !== requestSeq.current) return;
+        if(result.reason_code==="EVENT_BOOKING_RESTRICTED"){
+          setAvailability(null);setDate("");setCheckoutError(result.reason||restrictionMessage(locale));return;
+        }
         setAvailability(result);
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -204,7 +207,7 @@ export function WeddingPlanner({
 
   async function onSecure(e: FormEvent) {
     e.preventDefault();
-    if (submitLock.current || !selected || !date || !guestsValid || !availability?.available) return;
+    if (submitLock.current || availLoading || !selected || !date || !guestsValid || !availability?.available) return;
     if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
       setCheckoutError(
         locale === "ar"

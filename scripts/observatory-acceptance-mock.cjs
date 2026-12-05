@@ -13,6 +13,12 @@ http.createServer((req,res) => {
   const path = url.pathname;
   if (path === '/__fixture' && req.method === 'POST') return read(req, input => { control=input; counts={create:0,pay:0}; booking=null; send(res,200,counts); });
   if (path === '/__fixture' && req.method === 'GET') return send(res,200,counts);
+  if (path === '/api/v1/booking-restrictions' && req.method === 'GET') {
+    const product_type=url.searchParams.get('product_type'),from=url.searchParams.get('from'),to=url.searchParams.get('to');
+    if(control.restrictionError)return send(res,503,null);
+    const restricted_dates=(control.restrictedDates||[]).filter(date=>date>=from&&date<=to).map(date=>({date,available:false,reason_code:'EVENT_BOOKING_RESTRICTED',message:req.headers['accept-language']==='ar'?'هذا التاريخ غير متاح بسبب وجود فعالية مجدولة. يرجى اختيار تاريخ اخر.':'This date is unavailable due to a scheduled event. Please select another date.'}));
+    return send(res,200,{product_type,timezone:'Africa/Cairo',from,to,restricted_dates});
+  }
   if (path === '/api/v1/observatory' && req.method === 'GET') return control.catalog === 'error' ? send(res,503,null) : send(res,200,control.catalog === 'null' ? null : {...product, fixture_nonce: nonce, ...(control.price ? {price_per_guest:control.price} : {}), ...(control.currency ? {currency:control.currency} : {})});
   if (['/api/v1/accommodations','/api/v1/day-use'].includes(path) && req.method === 'GET') return send(res,200,[]);
   if (path === '/api/v1/bookings' && req.method === 'POST') return read(req, input => {

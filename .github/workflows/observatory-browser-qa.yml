@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   observatory-browser:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/issue-54' || github.head_ref == 'codex/issue-62')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/issue-54' || github.head_ref == 'codex/issue-62' || github.head_ref == 'codex/issue-66')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

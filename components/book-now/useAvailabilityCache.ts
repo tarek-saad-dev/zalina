@@ -1,5 +1,6 @@
 "use client";
 
+import { restrictionMessage } from "@/lib/api/booking-restrictions";
 import { useCallback, useRef, useState } from "react";
 import {
   getAccommodationAvailability,
@@ -51,6 +52,7 @@ const emptyEntry = (): AvailabilityEntry => ({
  */
 export function useAvailabilityCache(locale?: string) {
   const [entries, setEntries] = useState<Record<string, AvailabilityEntry>>({});
+  const generation=useRef(0);
   const inFlight = useRef<Map<string, Promise<AvailabilityEntry>>>(new Map());
 
   const getEntry = useCallback(
@@ -62,6 +64,7 @@ export function useAvailabilityCache(locale?: string) {
   );
 
   const invalidateAll = useCallback(() => {
+    generation.current++;
     setEntries({});
     inFlight.current.clear();
   }, []);
@@ -87,6 +90,7 @@ export function useAvailabilityCache(locale?: string) {
         },
       }));
 
+      const requestGeneration=generation.current;
       const promise = (async () => {
         try {
           const data = await getAccommodationAvailability(
@@ -100,13 +104,14 @@ export function useAvailabilityCache(locale?: string) {
           );
           const available =
             data.availability && data.available_bubbles > 0 && data.bubbles.length > 0;
+          const restricted=data.reason_code==="EVENT_BOOKING_RESTRICTED";
           const next: AvailabilityEntry = {
             status: available ? "ready" : "unavailable",
             data,
-            error: null,
+            error: restricted?restrictionMessage(locale??"en",true):null,
             bubbles: data.bubbles,
           };
-          setEntries((prev) => ({ ...prev, [key]: next }));
+          if(generation.current===requestGeneration)setEntries((prev) => ({ ...prev, [key]: next }));
           return next;
         } catch (err) {
           const message =
@@ -119,10 +124,10 @@ export function useAvailabilityCache(locale?: string) {
             error: message,
             bubbles: [],
           };
-          setEntries((prev) => ({ ...prev, [key]: next }));
+          if(generation.current===requestGeneration)setEntries((prev) => ({ ...prev, [key]: next }));
           return next;
         } finally {
-          inFlight.current.delete(key);
+          if(generation.current===requestGeneration)inFlight.current.delete(key);
         }
       })();
 

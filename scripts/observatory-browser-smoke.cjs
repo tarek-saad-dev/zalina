@@ -27,7 +27,7 @@ async function isolated(browser, options = {}) {
     for (const width of [375,1280]) for (const locale of ['en','ar']) {
       await control({});
       await verifyFixtureProxy();
-      const context = await isolated(browser,{viewport:{width,height:900},locale:locale === 'ar' ? 'ar-EG' : 'en-GB'});
+      const context = await isolated(browser,{viewport:{width,height:900},timezoneId:'America/Los_Angeles',locale:locale === 'ar' ? 'ar-EG' : 'en-GB'});
       const page = await context.newPage();
       page.setDefaultTimeout(20000);
       const ar = locale === 'ar', tag = mode+'-'+locale+'-'+width;
@@ -53,7 +53,12 @@ async function isolated(browser, options = {}) {
           const response = await page.evaluate(async () => fetch('/api/v1/bookings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({product_type:'observatory',visit_date:'2030-01-01',guests:1,guest_name:'Fixture Guest',guest_email:'fixture@example.invalid',guest_phone:'01000000000'})}).then(r=>r.status));
           assert.equal(response,403); assert.equal((await counts()).create,0);
         } else {
+          const blocked = await page.evaluate(()=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=type=>parts.find(p=>p.type===type).value;return [get('year'),get('month'),get('day')].join('-')<'2026-12-01'?'2026-12-01':[get('year'),get('month'),get('day')].join('-');});
+          await control({restrictedDates:[blocked]});
           await card.click();
+          await page.locator('button[aria-label="'+blocked+'"][data-restriction-reason="EVENT_BOOKING_RESTRICTED"]').waitFor({state:'visible'});
+          assert.equal(await page.locator('button[aria-label="'+blocked+'"]').isDisabled(),true);
+          assert.equal((await counts()).create,0);
           const dates = page.locator('button[aria-label^="20"]:not([disabled])');
           await dates.first().waitFor();
           await page.getByText(ar?'المرصد — التاريخ والضيوف':'Observatory — Date & Guests',{exact:true}).waitFor();

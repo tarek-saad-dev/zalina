@@ -106,7 +106,6 @@ export async function runWeddingCheckout(input: {
   /** When set, skip create and only (re)start payment for this hold. */
   existingBooking?: ApiBooking | null;
   createWedding?: typeof createWeddingBooking;
-  verifyDates?: () => Promise<boolean>;
   pay?: typeof initiatePayment;
   navigate?: typeof navigateAfterPaymentInitiation;
 }): Promise<WeddingCheckoutResult | WeddingCheckoutFailure> {
@@ -121,7 +120,6 @@ export async function runWeddingCheckout(input: {
 
   try {
     if (!booking) {
-      if(input.verifyDates && !await input.verifyDates()) return {ok:false,booking:null,error:{kind:"event_restriction",status:null,message:restrictionMessage(input.locale??"en")}};
       booking = await create(input.payload, input.locale);
       savePendingPaymentBooking(booking);
     } else {

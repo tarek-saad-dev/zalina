@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { runWeddingCheckout } from "@/sections/weddings/weddingCheckoutRunner";
-import type { ApiBooking } from "@/lib/api";
+import { ApiError, type ApiBooking } from "@/lib/api";
 
 describe("runWeddingCheckout", () => {
   beforeEach(() => {
@@ -137,4 +137,12 @@ describe("runWeddingCheckout", () => {
     expect(createWedding).not.toHaveBeenCalled();
     expect(pay).toHaveBeenCalledWith("WED-REF-HELD", "mock", undefined);
   });
+});
+
+it("does not initiate payment for a wedding event restriction",async()=>{
+  const createWedding=vi.fn(async()=>{throw new ApiError("Choose another date",409,{date:["2026-12-31"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");});
+  const pay=vi.fn();
+  const result=await runWeddingCheckout({payload:{wedding_package_id:2,wedding_date:"2026-12-31",guests:150,guest_name:"Fixture",guest_email:"fixture@example.invalid",guest_phone:"01000000000"},createWedding,pay,gateway:"mock"});
+  expect(result).toMatchObject({ok:false,booking:null,error:{kind:"event_restriction",status:409}});
+  expect(pay).not.toHaveBeenCalled();
 });

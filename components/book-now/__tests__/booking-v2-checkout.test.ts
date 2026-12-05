@@ -755,3 +755,18 @@ describe("Observatory payment recovery gate", () => {
     expect(JSON.parse(f.local.get(f.markerKey)!).attemptId).toBe("different");
   });
 });
+
+describe("event restriction checkout rejection",()=>{
+  it.each(["day_use","bubble_stay"] as const)("does not pay or treat a restricted %s date as inventory conflict",async product=>{
+    const rejected=vi.fn(async()=>{throw new ApiError("Choose another date",409,{date:["2026-12-10"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");});
+    const pay=vi.fn(),onEventRestriction=vi.fn(),onBubbleConflict=vi.fn();
+    const runner=new BookingCheckoutRunner({createDayUse:rejected,createBubbleStay:rejected,pay,onEventRestriction,onBubbleConflict,persist:vi.fn()});
+    await runner.reserveAndPay(product==="day_use"?dayUseReady():bubbleManualReady(),TYPES,100,"en");
+    expect(rejected).toHaveBeenCalledTimes(1);
+    expect(pay).not.toHaveBeenCalled();
+    expect(runner.state.booking).toBeNull();
+    expect(runner.state.error?.kind).toBe("event_restriction");
+    expect(onEventRestriction).toHaveBeenCalledWith("Choose another date");
+    expect(onBubbleConflict).not.toHaveBeenCalled();
+  });
+});

@@ -239,7 +239,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false }: BookNo
   };
 
   const handleBack = () => {
-    if (isBusyCheckoutPhase(checkout.phase) || checkingObservatory.current) return;
+    if (isBusyCheckoutPhase(checkout.phase) || checkingObservatory.current || dateFlight.current) return;
     if (hasActiveHold) {
       // Editing after hold requires deliberate restart
       return;
