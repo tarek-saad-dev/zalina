@@ -4371,9 +4371,8 @@ html[lang="ar"] .signature-panels-section .signature-panel-caption {
 .event-schedule-card{position:relative;display:grid;gap:8px;align-content:start;border:1px solid #e3bc7033;border-radius:12px;padding:15px;background:#0b0a0860;}
 .event-schedule-number{font-size:10px;color:#bd9c68;letter-spacing:.14em;}
 .event-schedule-card h3{font-size:13px;font-weight:600;color:#e6d9c5;line-height:1.5;}
-.event-schedule-card time{font-family:var(--font-display);font-size:clamp(1.65rem,2.5vw,2.35rem);line-height:1.15;color:#f1ce87;font-variant-numeric:tabular-nums;}
-[dir="rtl"] .event-schedule-card time{font-family:var(--font-body-ar);font-size:1.45rem;}
-.event-schedule-card small{display:flex;align-items:center;gap:6px;color:#c4b39b;font-size:11px;}
+.event-schedule-card time{font-family:var(--font-display);font-size:clamp(1.2rem,1.9vw,1.7rem);line-height:1.25;overflow-wrap:anywhere;color:#f1ce87;font-variant-numeric:tabular-nums;}
+[dir="rtl"] .event-schedule-card time{font-family:var(--font-body-ar);font-size:clamp(1rem,1.6vw,1.35rem);}
 .event-landing--invitation .event-gallery-grid--single{grid-template-columns:minmax(0,1fr);}
 .event-landing--invitation .event-gallery-grid--single img{aspect-ratio:2.25/1;}
 .event-landing--invitation .event-gallery-grid--pair{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -4418,8 +4417,7 @@ html[lang="ar"] .signature-panels-section .signature-panel-caption {
  .event-landing--invitation .event-landing-hero__details{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:19px;}
  .event-landing--invitation .event-landing-hero__details>span{padding:10px;gap:7px;font-size:11px;line-height:1.55;}
  .event-landing--invitation .event-landing-hero__details>span>svg{width:17px;height:17px;}
- .event-landing--invitation .event-landing-hero__details>span:last-child{grid-column:1/-1;border-inline-start:0;border-top:1px solid #e3bc7033;}
- .event-landing--invitation .event-landing-hero__details>span:only-child{border-top:0;}
+ .event-landing--invitation .event-landing-hero__details>span:only-child{grid-column:1/-1;border:0;}
  .event-poster-actions{width:100%;gap:8px;margin-top:18px;}
  .event-landing--invitation .event-hero-cta,.event-landing--invitation .event-hero-story{flex:1 1 auto;min-height:46px;font-size:11px;padding:10px 12px;justify-content:center;}
  .event-scroll-cue{bottom:31px;letter-spacing:.09em;}
