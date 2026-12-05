@@ -2,13 +2,14 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, MapPin, Sparkles } from
 import { eventLandingPath, type EventAnnouncement, type EventEdition } from "@/lib/api/events";
 import { isEventAnnouncement } from "@/lib/api/event-runtime";
 import { eventMediaUrl } from "@/lib/api/event-media";
-import { Link } from "@/i18n/navigation";
 
 export function EventAnnouncementView({ announcement, locale, preview = false, edition = null }: { announcement: EventAnnouncement; locale: string; preview?: boolean; edition?: EventEdition | null }) {
   if (!isEventAnnouncement(announcement, preview)) return null;
   const path = preview ? null : eventLandingPath(announcement.landing_path, announcement.edition_slug);
   if (!preview && !path) return null;
   const ar = locale === "ar";
+  // A document navigation fetches the current release rather than reusing a stale App Router payload after deployment.
+  const localizedPath = path ? `/${ar ? "ar" : "en"}${path}` : null;
   const banner = announcement.type === "banner";
   const title = (ar ? announcement.title_ar : announcement.title_en) || (preview ? (ar ? "لا يوجد محتوى للمعاينة" : "No preview content") : "");
   const description = ar ? announcement.description_ar : announcement.description_en;
@@ -33,9 +34,9 @@ export function EventAnnouncementView({ announcement, locale, preview = false, e
       {banner && start && <div><Clock3 size={17} aria-hidden="true"/><span>{start}{end ? ` – ${end}` : ""}</span></div>}
       {!preview && <div><MapPin size={18} aria-hidden="true"/><span><span className="event-feature__venue">{ar ? "قرية زالينا العربية" : "Zalina Arabian Village"}</span><small>{ar ? "الأقصر، مصر" : "Luxor, Egypt"}</small></span></div>}
     </div>
-    {!preview && path && <div className="event-feature__actions">
-      {canBook && <Link href={path+"#event-packages"} className="event-feature__primary">{ar ? "احجز الآن" : "Book now"}<ArrowRight size={17} className="rtl:-scale-x-100" aria-hidden="true"/></Link>}
-      <Link href={path} aria-label={ar ? "اكتشف الفعالية" : "Explore event"} className="event-feature__secondary">{ar ? "تفاصيل الفعالية" : "View event"}<ArrowUpRight size={15} className="rtl:-scale-x-100" aria-hidden="true"/></Link>
+    {!preview && localizedPath && <div className="event-feature__actions">
+      {canBook && <a href={localizedPath+"#event-packages"} className="event-feature__primary">{ar ? "احجز الآن" : "Book now"}<ArrowRight size={17} className="rtl:-scale-x-100" aria-hidden="true"/></a>}
+      <a href={localizedPath} aria-label={ar ? "اكتشف الفعالية" : "Explore event"} className="event-feature__secondary">{ar ? "تفاصيل الفعالية" : "View event"}<ArrowUpRight size={15} className="rtl:-scale-x-100" aria-hidden="true"/></a>
     </div>}
   </section>;
 }

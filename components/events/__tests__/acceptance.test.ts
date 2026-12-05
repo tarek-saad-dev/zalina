@@ -36,6 +36,12 @@ describe("Event screen acceptance", () => {
     act(() => rendered!.update(React.createElement(EventAnnouncementView, { announcement: { ...announcement, landing_path: "//evil.invalid" }, locale: "en" })));
     expect(rendered!.toJSON()).toBeNull();
   });
+  it.each(["en", "ar"] as const)("uses locale-prefixed document links for event navigation (%s)", locale => {
+    act(() => { rendered = create(React.createElement(EventAnnouncementView, { announcement, locale, edition: event })); });
+    const links = rendered!.root.findAllByType("a");
+    expect(links.map(link => link.props.href)).toEqual([`/${locale}/events/sample#event-packages`, `/${locale}/events/sample`]);
+    expect(links.every(link => link.props.onClick === undefined)).toBe(true);
+  });
   it("uses authoritative edition details and hides booking CTA in preview or closed sales", () => {
     const dated = { ...event, event_starts_at: "2027-01-01T18:00:00Z" };
     act(() => { rendered = create(React.createElement(EventAnnouncementView, { announcement, locale: "en", edition: dated })); });
@@ -47,7 +53,7 @@ describe("Event screen acceptance", () => {
   });
   it.each(["sales_not_open", "booking_open", "sold_out", "sales_closed", "archived", "cancelled"] as const)("renders %s without commercial content for status-only editions", async state => {
     storage(); mocks.availability.mockResolvedValue(available);
-    const value: EventEdition | EventStatusOnly = state === "archived" || state === "cancelled" ? { ...event, availability_state: state, is_cancelled: state === "cancelled", purchase_enabled: false as const } : { ...event, availability_state: state };
+    const value: EventEdition | EventStatusOnly = state === "archived" || state === "cancelled" ? { availability_state: state, slug: event.slug, event_edition_id: event.event_edition_id, name_en: event.name_en, name_ar: event.name_ar, is_cancelled: state === "cancelled", public_sales_enabled: false, purchase_enabled: false as const } : { ...event, availability_state: state };
     await act(async () => { rendered = create(React.createElement(EventLanding, { event: value, locale: "en", preview: false })); });
     expect(text()).toContain(state === "archived" ? "Event archived" : state === "cancelled" ? "Event cancelled" : state === "sold_out" ? "Sold out" : state === "sales_closed" ? "Sales closed" : state === "sales_not_open" ? "Sales have not opened" : "Booking open");
     if (state === "archived" || state === "cancelled") expect(text()).not.toContain("Package 1");
