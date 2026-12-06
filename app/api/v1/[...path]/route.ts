@@ -1,4 +1,4 @@
-import { prepareProvenance, recordProvenance, hasProvenance } from "@/lib/static-cms/booking-provenance";
+import { prepareProvenance, recordProvenance, hasProvenance, withProvenanceLock } from "@/lib/static-cms/booking-provenance";
 import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/config";
@@ -55,24 +55,34 @@ async function proxy(req: NextRequest, pathParts: string[]) {
       if (isWebsiteProductCreateBlocked(req.method, pathParts, body, snapshot.policy) || (isWebsitePaymentGatewayBlocked(req.method, pathParts, body, runtimeEnv["NEXT_PUBLIC_PAYMENT_GATEWAY"], process.env.NEXT_PUBLIC_PAYMENT_GATEWAY) || isWebsiteMockPaymentBlocked(req.method, pathParts, body, runtimeEnv.WEBSITE_BOOKINGS_ENABLED, runtimeEnv["NEXT_PUBLIC_PAYMENT_GATEWAY"]))) {
         return NextResponse.json({ success: false, message: "Booking or payment unavailable. For an existing booking, contact support to recover payment." }, { status: 403, headers: privacyHeaders });
       }
-      const create = req.method === "POST" && pathParts.length === 1 && pathParts[0] === "bookings";
       const pay = req.method === "POST" && pathParts.length === 3 && pathParts[0] === "bookings" && pathParts[2] === "pay";
       if (pay && !hasProvenance(pathParts[1], runtimeEnv["NEXT_PUBLIC_PAYMENT_GATEWAY"])) {
         return NextResponse.json({success:false, message:"Payment unavailable. Contact support to recover this booking."}, {status:403, headers:privacyHeaders});
       }
-      if (create) {
-        try { prepareProvenance(); } catch { return NextResponse.json({success:false, message:"Booking unavailable. Contact support."}, {status:503, headers:privacyHeaders}); }
-      }
       init.body = body;
     }
 
-    const upstream = await fetch(target.toString(), init);
-    const body = await upstream.arrayBuffer();
-
-    if (req.method === "POST" && pathParts.length === 1 && pathParts[0] === "bookings" && upstream.ok) {
-      try { recordProvenance(JSON.parse(Buffer.from(body).toString("utf8")), creationGateway); }
-      catch { return NextResponse.json({success:false, message:"Booking may have been created, but payment is unavailable. Do not retry; contact support."}, {status:503, headers:privacyHeaders}); }
-    }
+    const create = req.method === "POST" && pathParts.length === 1 && pathParts[0] === "bookings";
+    const requestUpstream = async () => {
+      if (create) {
+        try { prepareProvenance(); } catch { return { error: NextResponse.json({success:false, message:"Booking unavailable. Contact support."}, {status:503, headers:privacyHeaders}) }; }
+      }
+      const upstream = await fetch(target.toString(), init);
+      const body = await upstream.arrayBuffer();
+      if (create && upstream.ok) {
+        try { recordProvenance(JSON.parse(Buffer.from(body).toString("utf8")), creationGateway); }
+        catch { return { error: NextResponse.json({success:false, message:"Booking may have been created, but payment is unavailable. Do not retry; contact support."}, {status:503, headers:privacyHeaders}) }; }
+      }
+      return { upstream, body };
+    };
+    let result;
+    if (create) {
+      try { result = await withProvenanceLock(requestUpstream); }
+      catch { return NextResponse.json({success:false, message:"Booking unavailable. Contact support."}, {status:503, headers:privacyHeaders}); }
+    } else result = await requestUpstream();
+    if (result.error) return result.error;
+    const { upstream, body } = result;
+    if (!upstream || !body) throw new Error("Missing upstream response");
 
     const responseHeaders = new Headers();
     const upstreamType = upstream.headers.get("content-type");

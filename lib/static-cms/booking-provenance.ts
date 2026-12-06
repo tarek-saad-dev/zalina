@@ -1,6 +1,7 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { cmsDirectory } from "./store";
 
@@ -9,17 +10,22 @@ type Entry = { digest: string; gateway: Gateway; expires: number };
 const limit = 10000;
 // Zero means the backend supplied no deadline; never assume such a hold expired.
 const active = (entry: Entry, now: number) => entry.expires === 0 || entry.expires > now;
-function locked<T>(file: string, operation: () => T): T {
- const lock = `${file}.lock`;
- const deadline = Date.now() + 5000;
- for (;;) {
-  try { fs.mkdirSync(lock, {mode: 0o700}); break; }
-  catch (error) {
-   if ((error as NodeJS.ErrnoException).code !== "EEXIST" || Date.now() >= deadline) throw error;
-   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
-  }
+// flock owns the lock in a child process. Closing stdin (including when this
+// process dies) ends the child and releases the kernel lock automatically.
+export async function withProvenanceLock<T>(operation: () => Promise<T>): Promise<T> {
+ const file = location();
+ const child = spawn("flock", ["-x", "-w", "5", `${file}.flock`, "sh", "-c", "printf 'ready\\n'; cat >/dev/null"], {stdio: ["pipe", "pipe", "ignore"]});
+ child.stdin.on("error", () => {});
+ try {
+  await new Promise<void>((resolve, reject) => {
+   child.once("error", reject);
+   child.once("exit", () => reject(new Error("Provenance lock unavailable")));
+   child.stdout.once("data", () => resolve());
+  });
+  return await operation();
+ } finally {
+  child.stdin.end();
  }
- try { return operation(); } finally { fs.rmdirSync(lock); }
 }
 function location() {
  const dir = cmsDirectory();
@@ -43,11 +49,9 @@ const digest = (reference: string) => createHash("sha256").update(reference).dig
 // Verify read and write access before creating an upstream booking; prune only expired entries.
 export function prepareProvenance() {
  const file = location();
- locked(file, () => {
-  const entries = read(file).filter(e => active(e, Date.now()));
-  if (entries.length >= limit) throw new Error("Provenance capacity reached");
-  write(file, entries);
- });
+ const entries = read(file).filter(e => active(e, Date.now()));
+ if (entries.length >= limit) throw new Error("Provenance capacity reached");
+ write(file, entries);
 }
 export function recordProvenance(payload: unknown, gateway: string | undefined) {
  if (gateway !== "mock" && gateway !== "paymob") throw new Error("Invalid gateway");
@@ -62,11 +66,9 @@ export function recordProvenance(payload: unknown, gateway: string | undefined) 
  const expires = deadlines.length === values.length ? Math.max(...deadlines) : 0;
  if (expires !== 0 && expires <= Date.now()) throw new Error("Invalid booking expiry");
  const file = location();
- locked(file, () => {
-  const entries = read(file).filter(e => active(e, Date.now()));
-  if (entries.length >= limit || entries.some(e => e.digest === digest(reference))) throw new Error("Provenance capacity or duplicate");
-  entries.push({digest: digest(reference), gateway, expires}); write(file, entries);
- });
+ const entries = read(file).filter(e => active(e, Date.now()));
+ if (entries.length >= limit || entries.some(e => e.digest === digest(reference))) throw new Error("Provenance capacity or duplicate");
+ entries.push({digest: digest(reference), gateway, expires}); write(file, entries);
 }
 export function hasProvenance(reference: string, gateway: string | undefined): boolean {
  try { return (gateway === "mock" || gateway === "paymob") && read(location()).some(e => e.digest === digest(reference) && e.gateway === gateway && active(e, Date.now())); } catch { return false; }
