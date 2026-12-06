@@ -103,6 +103,10 @@ export function EventLanding({ event, locale, preview, bookingsEnabled = true, m
       if (!createStarted) {
         setDisabled(true);
         setMessage(ar ? "تعذر بدء الحجز. يرجى إعادة تحميل الصفحة." : "Unable to start booking. Please reload the page.");
+      } else if (error instanceof ApiError && error.status === 403 && error.code === "WEBSITE_BOOKING_CLOSED") {
+        try { sessionStorage.removeItem(lockKey); } catch { setDisabled(true); }
+        setMessage(ar ? "الحجز غير متاح حالياً. يرجى المحاولة لاحقاً." : "Booking is currently unavailable. Please try again later.");
+        router.refresh();
       } else if (error instanceof ApiError && error.status === 422) {
         try { sessionStorage.removeItem(lockKey); } catch { setDisabled(true); }
         const safeErrors: Record<string, string[]> = {};

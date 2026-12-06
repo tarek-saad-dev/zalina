@@ -68,6 +68,9 @@ async function proxy(req: NextRequest, pathParts: string[]) {
     const create = req.method === "POST" && pathParts.length === 1 && pathParts[0] === "bookings";
     const requestUpstream = async () => {
       if (create) {
+        if (isWebsiteProductCreateBlocked(req.method, pathParts, init.body as string, effectiveBookingSettings().policy)) {
+          return { error: NextResponse.json({ success: false, code: "WEBSITE_BOOKING_CLOSED", message: "Booking unavailable." }, { status: 403, headers: privacyHeaders }) };
+        }
         try { prepareProvenance(); } catch { return { error: NextResponse.json({success:false, message:"Booking unavailable. Contact support."}, {status:503, headers:privacyHeaders}) }; }
       }
       let upstream: Response;
