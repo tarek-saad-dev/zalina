@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import type { Metadata } from "next";
 import { eventLandingPath, getEventAnnouncement, getEventEdition } from "@/lib/api/events";
@@ -25,7 +26,6 @@ import {
   loadGalleryCatalog,
   marketZoneCoverCard,
 } from "@/lib/media";
-import { HeroRevealGate } from "@/components/media/HeroRevealGate";
 import {
   buildPageMetadata,
   localeFromParams,
@@ -41,55 +41,52 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return buildPageMetadata(params.locale, "home", "/");
 }
 
-export default async function Home({ params }: Props) {
+async function EventHero({ locale }: { locale: string }) {
+  const apiLocale = localeFromParams(locale);
+  const announcement = await getEventAnnouncement(apiLocale).catch(() => null);
+  const active = announcement && isEventAnnouncement(announcement) && eventLandingPath(announcement.landing_path, announcement.edition_slug) ? announcement : null;
+  // Dates and sales state come only from the matching authoritative edition.
+  const edition = active ? await getEventEdition(active.edition_slug, apiLocale).catch(() => null) : null;
+  const details = isEventLanding(edition) && edition.slug === active?.edition_slug && edition.event_edition_id === active.event_edition_id && "packages" in edition ? edition : null;
+  const event = active ? <EventAnnouncementView announcement={active} locale={locale} edition={details} bookingsEnabled={effectiveBookingSettings().policy.event} /> : null;
+  return <LuxuryHero featuredEvent={active?.type === "card" ? event : null} eventBanner={active?.type === "banner" ? event : null} />;
+}
+
+async function Moments({ locale }: { locale: string }) {
+  const apiLocale = localeFromParams(locale);
+  const experiences = await getExperiences(apiLocale);
+  return <SignatureMoments moments={experiencesToMomentCards(experiences, apiLocale)} />;
+}
+
+async function Market({ locale }: { locale: string }) {
+  const apiLocale = localeFromParams(locale);
+  const [zones, t] = await Promise.all([getZones(apiLocale), getTranslations({ locale, namespace: "home" })]);
+  const marketZone = findMarketZone(zones) ?? null;
+  const name = (locale === "ar" ? marketZone?.name_ar?.trim() : marketZone?.name_en?.trim()) || t("market.defaultZoneName");
+  return <MarketShowcase stalls={[marketZoneCoverCard(marketZone)]} zoneName={name} />;
+}
+
+async function Gallery({ locale }: { locale: string }) {
+  const apiLocale = localeFromParams(locale);
+  const catalog = await loadGalleryCatalog(apiLocale);
+  return <GlimpseGallery items={galleryItemsToCatalogCards(filterGalleryItems(catalog.items, "bubbles"), apiLocale)} />;
+}
+
+export default function Home({ params }: Props) {
   const { locale } = params;
   setRequestLocale(locale);
-
-  const apiLocale = localeFromParams(locale);
-  const t = await getTranslations({ locale, namespace: "home" });
-
-  const [zones, experiences, galleryCatalog, announcement] = await Promise.all([
-    getZones(apiLocale),
-    getExperiences(apiLocale),
-    loadGalleryCatalog(apiLocale),
-    getEventAnnouncement(apiLocale).catch(() => null),
-  ]);
-
-  const activeAnnouncement = announcement && isEventAnnouncement(announcement) && eventLandingPath(announcement.landing_path, announcement.edition_slug) ? announcement : null;
-  // Use authoritative edition dates and sales state; never infer them from announcement copy.
-  const edition = activeAnnouncement ? await getEventEdition(activeAnnouncement.edition_slug, apiLocale).catch(() => null) : null;
-  const details = isEventLanding(edition) && edition.slug === activeAnnouncement?.edition_slug && edition.event_edition_id === activeAnnouncement.event_edition_id && "packages" in edition ? edition : null;
-  const eventAnnouncement = activeAnnouncement ? <EventAnnouncementView announcement={activeAnnouncement} locale={locale} edition={details} bookingsEnabled={effectiveBookingSettings().policy.event} /> : null;
-  const moments = experiencesToMomentCards(experiences, apiLocale);
-
-  // Same Al-Souk cover as /zones Main Zones card (mapZoneToUi / resolveCoverImage)
-  const marketZone = findMarketZone(zones) ?? null;
-  const marketZoneName =
-    (locale === "ar"
-      ? marketZone?.name_ar?.trim()
-      : marketZone?.name_en?.trim()) || t("market.defaultZoneName");
-  const stalls = [marketZoneCoverCard(marketZone)];
-
-  // Same CMS source as /gallery → "Scenes Made to Be Remembered" → Bubble Stays
-  const glimpseItems = galleryItemsToCatalogCards(
-    filterGalleryItems(galleryCatalog.items, "bubbles"),
-    apiLocale
-  );
-
   return (
-    <HeroRevealGate>
-      <main className="lux-page min-h-screen">
-        <LuxuryHero featuredEvent={activeAnnouncement?.type === "card" ? eventAnnouncement : null} eventBanner={activeAnnouncement?.type === "banner" ? eventAnnouncement : null} />
-        <HeritageStory />
-        <SignatureMoments moments={moments} />
-        <DayNightExperience />
-        <MarketShowcase stalls={stalls} zoneName={marketZoneName} />
-        <GlimpseGallery items={glimpseItems} />
-        <ZalinaPromise />
-        <WeddingShowcase />
-        <FinalCTA />
-        <LuxuryFooter />
-      </main>
-    </HeroRevealGate>
+    <main className="lux-page min-h-screen">
+      <Suspense fallback={<LuxuryHero />}><EventHero locale={locale} /></Suspense>
+      <HeritageStory />
+      <Suspense fallback={<div aria-busy="true" style={{ minHeight: "28rem" }} />}><Moments locale={locale} /></Suspense>
+      <DayNightExperience />
+      <Suspense fallback={<div aria-busy="true" style={{ minHeight: "28rem" }} />}><Market locale={locale} /></Suspense>
+      <Suspense fallback={<div aria-busy="true" style={{ minHeight: "28rem" }} />}><Gallery locale={locale} /></Suspense>
+      <ZalinaPromise />
+      <WeddingShowcase />
+      <FinalCTA />
+      <LuxuryFooter />
+    </main>
   );
 }

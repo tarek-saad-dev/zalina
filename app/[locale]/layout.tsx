@@ -5,7 +5,6 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import localFont from "next/font/local";
 import { routing } from "@/i18n/routing";
 import { LuxuryNavbar } from "@/components/layout/LuxuryNavbar";
-import { InitialPageLoader } from "@/components/layout/InitialPageLoader";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import "../globals.css";
 import { cmsImageUrls } from "@/lib/static-cms/store";
@@ -109,7 +108,6 @@ export default async function LocaleLayout({ children, params }: Props) {
         <NextIntlClientProvider messages={messages}>
           <CmsImagesProvider images={cmsImages}>
           <MotionProvider>
-            <InitialPageLoader />
             <LuxuryNavbar />
             {children}
           </MotionProvider>

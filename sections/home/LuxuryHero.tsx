@@ -72,7 +72,7 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
     <section
       ref={containerRef}
       className={`relative w-full overflow-hidden${featuredEvent ? " lux-hero--featured" : ""}${eventBanner ? " lux-hero--banner" : ""}`}
-      style={{ minHeight: "100vh", background: "transparent" }}
+      style={{ minHeight: "100vh", background: "#050505" }}
     >
       <motion.div className="absolute inset-0" style={{ y: bgY, scale: bgScale }}>
         <Image
@@ -174,9 +174,6 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
         <div className={`w-full max-w-7xl mx-auto flex flex-col flex-1 sm:flex-none min-h-0${featuredEvent ? " lux-hero-event-grid" : ""}`}>
           <div className="lux-hero-copy flex flex-col flex-1 sm:flex-none mt-2 sm:mt-6 md:mt-10 min-h-0">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.08 }}
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full self-start"
               style={{
                 marginBottom: "var(--space-4)",
@@ -197,9 +194,6 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
             </motion.div>
 
             <motion.h1
-              initial={{ opacity: 0, y: 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.95, delay: 0.28 }}
               className="lux-hero-headline"
               style={{
                 display: "flex",
@@ -248,9 +242,6 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
             </motion.h1>
 
             <motion.div
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.95, delay: 0.82 }}
               className="lux-divider"
               style={{
                 marginTop: "var(--space-5)",
@@ -262,9 +253,6 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
             />
 
             <motion.p
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.95 }}
               style={{
                 fontFamily: uiFont,
                 fontSize: "clamp(0.8125rem, 0.35vw + 0.75rem, 0.9375rem)",
@@ -279,9 +267,6 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
 
             {/* Mobile: pinned near bottom of hero (above rail). Desktop: under copy. */}
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 1.1 }}
               className="lux-hero-cta relative z-30 flex flex-col sm:flex-row sm:items-center max-sm:mt-auto max-sm:pt-8 sm:mt-[var(--space-6)]"
               style={{
                 gap: "var(--space-4)",
