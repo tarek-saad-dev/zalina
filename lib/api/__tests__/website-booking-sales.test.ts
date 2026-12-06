@@ -76,3 +76,16 @@ describe("independent booking policy", () => {
     expect(isWebsiteProductCreateBlocked("POST",["bookings","ref","pay"],"",policy)).toBe(false);
   });
 });
+
+describe("payment gateway recovery guard", () => {
+  it("rejects stale clients and inconsistent or unknown server gateways", async () => {
+    const {isWebsitePaymentGatewayBlocked: blocked} = await import("../website-booking-sales");
+    const path = ["bookings", "ref", "pay"];
+    for (const [runtime, build, requested, expected] of [
+      ["paymob", "paymob", "mock", true], ["mock", "mock", "paymob", true],
+      ["paymob", "paymob", "paymob", false], ["mock", "mock", "mock", false],
+      ["paymob", "mock", "paymob", true], ["", "", "mock", true],
+    ] as const) expect(blocked("POST",path,JSON.stringify({gateway:requested}),runtime,build)).toBe(expected);
+    expect(blocked("GET",["bookings","ref"],"",undefined,undefined)).toBe(false);
+  });
+});

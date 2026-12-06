@@ -29,14 +29,17 @@ export function readBookingSettings(): BookingSettings {
   const parsed = JSON.parse(data) as BookingSettings;
   if (!validSettings(parsed)) throw new Error("Invalid booking settings");
   return parsed;
- } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT" && fs.statSync(dir).isDirectory()) return empty(); throw error; }
+ } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+   try { if (fs.statSync(dir).isDirectory()) return empty(); }
+   catch (dirError) { if ((dirError as NodeJS.ErrnoException).code === "ENOENT") return empty(); throw dirError; }
+  } throw error; }
 }
 export function saveBookingSettings(version: number, choice: unknown, confirmLive: unknown): BookingSettings {
  if (!Number.isSafeInteger(version) || version < 0 || typeof confirmLive !== "boolean" || !(choice === null || validChoice(choice)) || (choice && choice.mode === "live" && confirmLive !== true)) throw new Error("Invalid settings");
  const dir = cmsDirectory(); if (!dir) throw new Error("Storage unavailable");
- fs.mkdirSync(dir, {recursive:true, mode:0o700});
  const previous = readBookingSettings();
  if (previous.version !== version) throw new Error("Conflict");
+ fs.mkdirSync(dir, {recursive:true, mode:0o700});
  const at = new Date().toISOString();
  const entry: Audit = {at, actor:"CMS administrator", previous: previous.choice, next: choice};
  const next: BookingSettings = {version: version + 1, updatedAt: at, choice, audit: [entry, ...previous.audit].slice(0,30)};

@@ -43,3 +43,14 @@ export function isWebsiteProductCreateBlocked(method: string, path: string[], bo
     return typeof type !== "string" || !Object.prototype.hasOwnProperty.call(policy, type) || !policy[type as WebsiteProduct];
   } catch { return true; }
 }
+
+/** Payment recovery is allowed only with the server's supported gateway. A stale
+ * client cannot prove which gateway an existing booking used. */
+export function isWebsitePaymentGatewayBlocked(method: string, path: string[], body: string, runtimeGateway: string | undefined, buildGateway: string | undefined): boolean {
+  if (method !== "POST" || path.length !== 3 || path[0] !== "bookings" || path[2] !== "pay") return false;
+  if ((runtimeGateway !== "mock" && runtimeGateway !== "paymob") || runtimeGateway !== buildGateway) return true;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return !parsed || typeof parsed !== "object" || Array.isArray(parsed) || (parsed as Record<string, unknown>).gateway !== runtimeGateway;
+  } catch { return true; }
+}

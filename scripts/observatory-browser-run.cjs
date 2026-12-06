@@ -16,7 +16,7 @@ Object.assign(env,{NEXT_TELEMETRY_DISABLED:'1',NEXT_PUBLIC_API_BASE_URL:fixture,
 const guard = resolve(__dirname,'observatory-loopback-only.cjs');
 function launch(args,name,mode,ipc=false) {
   const fd = openSync(resolve(evidence,name+'.log'),'w');
-  const childEnv = {...env,WEBSITE_BOOKINGS_ENABLED:mode === 'closed' ? 'false' : mode === 'mock' ? 'mock' : 'true',OBSERVATORY_SALES_ENABLED:mode === 'enabled' || mode === 'closed' ? 'true' : 'false'};
+  const childEnv = {...env,WEBSITE_BOOKINGS_ENABLED:mode === 'closed' ? 'false' : 'mock',WEBSITE_BOOKING_OBSERVATORY_ENABLED:mode === 'disabled' ? 'false' : 'true'};
   if (!ipc) childEnv.NODE_OPTIONS = '--require='+JSON.stringify(guard);
   let child;
   try {
