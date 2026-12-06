@@ -37,3 +37,11 @@ it("does not forward creation when storage is unavailable",async()=>{
  fs.rmSync(dir,{recursive:true}); const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
  expect((await post(["bookings"],{product_type:"event"})).status).toBe(503);expect(fetcher).not.toHaveBeenCalled();
 });
+it.each([
+ {status:'confirmed',total:'0.00',requires_payment:false},
+ {status:'pending_payment',total:'10.00',requires_payment:true},
+])('accepts valid $status creation with nullable deadlines',async booking=>{
+ process.env.NEXT_PUBLIC_PAYMENT_GATEWAY='mock';process.env.WEBSITE_BOOKINGS_ENABLED='mock';
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,data:{booking_reference:'nullable',...booking,hold_expires_at:null,payment_expires_at:null}}),{status:201})));
+ expect((await post(['bookings'],{product_type:'event'})).status).toBe(201);
+});
