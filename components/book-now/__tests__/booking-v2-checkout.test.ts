@@ -786,6 +786,20 @@ describe("event restriction checkout rejection",()=>{
       expect(onEventRestriction).toHaveBeenCalledWith("Choose another date");
     }
   });
+  it("clears the Observatory marker after a closed refusal and allows a later attempt", async()=>{
+    const values=new Map<string,string>();
+    const key="zalina.observatory.create.pending";
+    vi.stubGlobal("window",{localStorage:{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)}});
+    vi.stubGlobal("navigator",{locks:{request:async (_:string,__:unknown,callback:(lock:object)=>unknown)=>callback({})}});
+    const create=vi.fn().mockRejectedValueOnce(new ApiError("Closed",403,undefined,undefined,undefined,"WEBSITE_BOOKING_CLOSED")).mockRejectedValueOnce(new Error("network"));
+    const runner=new BookingCheckoutRunner({createObservatory:create});
+    const state={...dayUseReady(),productType:"observatory" as const,dayUse:{productId:null,visitDate:"2099-12-15",guests:2}};
+    await runner.create(state,TYPES);
+    expect(values.has(key)).toBe(false);
+    await runner.create(state,TYPES);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(values.has(key)).toBe(true);
+  });
   it.each(["day_use","bubble_stay"] as const)("does not pay or treat a restricted %s date as inventory conflict",async product=>{
     const rejected=vi.fn(async()=>{throw new ApiError("Choose another date",409,{date:["2026-12-10"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");});
     const pay=vi.fn(),onEventRestriction=vi.fn(),onBubbleConflict=vi.fn();

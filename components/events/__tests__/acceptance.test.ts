@@ -167,6 +167,18 @@ describe("Event screen acceptance", () => {
     expect(mocks.createBooking).toHaveBeenCalledWith({ event_edition_id: 5, packages: [{ package_id: 1, quantity: 1 }, { package_id: 2, quantity: 2 }], guest_name: "Guest", guest_email: "guest@example.invalid", guest_phone: "000" }, "en");
     expect(mocks.push).toHaveBeenCalledWith("/en/events/booking/EV-TEST-1");
   });
+  it("clears a definitive closed refusal so a customer can book after reopening", async () => {
+    const saved = storage(); mocks.availability.mockResolvedValue(available);
+    mocks.createBooking.mockRejectedValueOnce(new ApiError("Closed", 403, undefined, undefined, undefined, "WEBSITE_BOOKING_CLOSED")).mockResolvedValueOnce(booking);
+    vi.stubGlobal("FormData", class { get(k: string) { return ({ name: "Guest", email: "guest@example.invalid", phone: "000" } as Record<string, string>)[k]; } });
+    await act(async () => { rendered = create(React.createElement(EventLanding, { event, locale: "en", preview: false })); });
+    act(() => rendered!.root.findAllByType("input").find(i => i.props.type === "number")!.props.onChange({ target: { value: "1" } }));
+    await act(async () => { await rendered!.root.findByType("form").props.onSubmit({ preventDefault() {}, currentTarget: {} }); });
+    expect(saved.has("event-create-uncertain:sample")).toBe(false);
+    await act(async () => { await rendered!.root.findByType("form").props.onSubmit({ preventDefault() {}, currentTarget: {} }); });
+    expect(mocks.createBooking).toHaveBeenCalledTimes(2);
+    expect(mocks.push).toHaveBeenCalledWith("/en/events/booking/EV-TEST-1");
+  });
   it("blocks repeat submission after an ambiguous create, including after remount", async () => {
     const saved = storage(); mocks.availability.mockResolvedValue(available); mocks.createBooking.mockRejectedValue(new Error("connection lost"));
     vi.stubGlobal("FormData", class { get(k: string) { return ({ name: "Guest", email: "guest@example.invalid", phone: "000" } as Record<string, string>)[k]; } });
