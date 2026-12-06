@@ -67,8 +67,15 @@ async function proxy(req: NextRequest, pathParts: string[]) {
       if (create) {
         try { prepareProvenance(); } catch { return { error: NextResponse.json({success:false, message:"Booking unavailable. Contact support."}, {status:503, headers:privacyHeaders}) }; }
       }
-      const upstream = await fetch(target.toString(), init);
-      const body = await upstream.arrayBuffer();
+      let upstream: Response;
+      let body: ArrayBuffer;
+      try {
+        upstream = await fetch(target.toString(), init);
+        body = await upstream.arrayBuffer();
+      } catch (error) {
+        if (!create) throw error;
+        return { error: NextResponse.json({success:false, message:"Booking may have been created, but payment is unavailable. Do not retry; contact support."}, {status:503, headers:privacyHeaders}) };
+      }
       if (create && upstream.ok) {
         try { recordProvenance(JSON.parse(Buffer.from(body).toString("utf8")), creationGateway); }
         catch { return { error: NextResponse.json({success:false, message:"Booking may have been created, but payment is unavailable. Do not retry; contact support."}, {status:503, headers:privacyHeaders}) }; }

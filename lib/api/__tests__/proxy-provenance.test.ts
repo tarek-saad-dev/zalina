@@ -45,3 +45,15 @@ it.each([
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({success:true,data:{booking_reference:'nullable',...booking,hold_expires_at:null,payment_expires_at:null}}),{status:201})));
  expect((await post(['bookings'],{product_type:'event'})).status).toBe(201);
 });
+it.each(['rejected fetch', 'interrupted response body'])('warns against retry after %s during creation', async failure => {
+ process.env.NEXT_PUBLIC_PAYMENT_GATEWAY='mock';process.env.WEBSITE_BOOKINGS_ENABLED='mock';
+ const fetcher = failure === 'rejected fetch'
+  ? vi.fn().mockRejectedValue(new Error('connection lost'))
+  : vi.fn().mockResolvedValue(new Response(new ReadableStream({start(controller){controller.error(new Error('body interrupted'));}}),{status:201}));
+ vi.stubGlobal('fetch',fetcher);
+ const response=await post(['bookings'],{product_type:'day_use'});
+ expect(response.status).toBe(503);
+ expect((await response.json()).message).toBe('Booking may have been created, but payment is unavailable. Do not retry; contact support.');
+ expect(response.headers.get('cache-control')).toBe('private, no-store');
+ expect(fetcher).toHaveBeenCalledTimes(1);
+});
