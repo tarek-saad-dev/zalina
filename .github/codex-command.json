@@ -1,6 +1,5 @@
 {
-  "action": "REVIEW",
-  "number": 71,
+  "action": "EXECUTE",
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-71-review-219fcb9-final-close-reopen"
+  "request_id": "issue-undefined-mobile-event-landscape-card"
 }
