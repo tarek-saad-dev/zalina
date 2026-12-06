@@ -1,6 +1,6 @@
 {
-  "action": "EXECUTE",
-  "number": 72,
+  "action": "REVIEW",
+  "number": 73,
   "requested_by": "tarek-saad-dev",
-  "request_id": "issue-72-mobile-event-landscape-card-2"
+  "request_id": "pr-73-review-mobile-card-a237280"
 }
