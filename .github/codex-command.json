@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 70,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-70-three-client-ambiguous-create-f665c23"
+  "request_id": "pr-70-review-20187c8-all-five-admin-controls"
 }
