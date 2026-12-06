@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 70,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-70-ambiguous-upstream-creation-5e3175d"
+  "request_id": "pr-70-final-review-f665c23"
 }
