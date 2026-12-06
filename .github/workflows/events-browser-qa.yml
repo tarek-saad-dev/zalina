@@ -33,12 +33,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export WEBSITE_BOOKINGS_ENABLED=mock
+          export ZALINA_STATIC_CMS_DIR="$(mktemp -d "$HOME/.zalina-event-qa-XXXXXX")"
+          mock= app=
+          trap 'if [ -n "$mock" ]; then kill "$mock" 2>/dev/null || true; fi; if [ -n "$app" ]; then kill "$app" 2>/dev/null || true; fi; rm -rf -- "$ZALINA_STATIC_CMS_DIR"' EXIT
+          node -e 'const fs=require("fs"); const choice={mode:"mock",products:{event:true,day_use:true,observatory:true,bubble_stay:true,wedding:true}}; fs.writeFileSync(process.env.ZALINA_STATIC_CMS_DIR+"/booking-settings.json",JSON.stringify({version:1,updatedAt:new Date().toISOString(),choice,audit:[]}),{mode:0o600})'
           mkdir -p artifacts/event-browser
           node scripts/event-acceptance-mock.cjs >artifacts/event-browser/mock.log 2>&1 &
           mock=$!
           npm run dev -- --hostname 127.0.0.1 >artifacts/event-browser/next.log 2>&1 &
           app=$!
-          trap 'kill "$mock" "$app" 2>/dev/null || true' EXIT
           for i in $(seq 1 90); do
             if curl -fsS http://127.0.0.1:4187/api/v1/events/announcement >/dev/null && curl -fsS http://127.0.0.1:3000/en/events/fixture >/dev/null; then break; fi
             sleep 2
