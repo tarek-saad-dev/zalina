@@ -1,6 +1,6 @@
 {
-  "action": "EXECUTE",
-  "number": 68,
+  "action": "REVIEW",
+  "number": 70,
   "requested_by": "tarek-saad-dev",
-  "request_id": "issue-68-fix-cross-mode-provenance-and-storage-loss-8bd501a"
+  "request_id": "pr-70-review-cd4804c-payment-provenance-storage"
 }
