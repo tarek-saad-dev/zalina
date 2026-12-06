@@ -23,6 +23,7 @@ export function BookingManagement({arabic}:{arabic:boolean}) {
   {message&&<p role="status">{message}</p>}
   {!data && <button onClick={()=>void load().catch(e=>setMessage(e.message))} className="rounded border border-white/30 px-4 py-2">{t("إعادة تحميل","Reload")}</button>}
   {data&&<>
+   {data.settings.version===0 && <p>{t("الإعدادات غير مهيأة والحجز مغلق. احفظ الوضع المغلق أولاً.","Settings are uninitialized and bookings are closed. Save Closed to initialize first.")}</p>}
    <p>{t("الوضع المحفوظ","Saved requested mode")}: {data.settings.choice?.mode || t("إعدادات البيئة","Environment defaults")} · {t("الوضع الفعلي","Effective mode")}: {data.effective.mode}</p>
    <p className="text-sm text-white/60">{t("آخر حفظ","Last saved")}: {data.settings.updatedAt || "—"}</p>
    <label className="block">{t("الوضع المطلوب","Requested mode")} <select value={choice.mode} onChange={e=>{setReset(false);setChoice({...choice,mode:e.target.value as Choice["mode"]});}} className="ml-2 rounded bg-[#30281c] p-2">

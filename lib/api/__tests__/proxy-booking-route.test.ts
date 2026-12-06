@@ -12,8 +12,8 @@ describe("booking proxy handlers",()=>{
   expect((await post(['bookings'],{product_type:'event'})).status).toBe(403);
   expect((await post(['bookings','ref','pay'],{gateway:'mock'})).status).toBe(403);
   expect(fetcher).not.toHaveBeenCalled();
-  expect((await post(['bookings','ref','pay'],{gateway:'paymob'})).status).toBe(200);
+  expect((await post(['bookings','ref','pay'],{gateway:'paymob'})).status).toBe(403);
   expect((await GET(new NextRequest('http://localhost/api/v1/bookings/ref'),{params:{path:['bookings','ref']}})).status).toBe(200);
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledTimes(1);
  });
 });
