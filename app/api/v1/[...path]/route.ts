@@ -1,7 +1,7 @@
+import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { isWebsiteBookingCreateBlocked } from "@/lib/api/website-booking-sales";
-import { isObservatoryCreateBlocked } from "@/lib/api/observatory-sales";
+import { isWebsiteProductCreateBlocked, isWebsitePaymentGatewayBlocked, isWebsiteMockPaymentBlocked } from "@/lib/api/website-booking-sales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,8 +48,10 @@ async function proxy(req: NextRequest, pathParts: string[]) {
 
     if (req.method !== "GET" && req.method !== "HEAD") {
       const body = await req.text();
-      if (isWebsiteBookingCreateBlocked(req.method, pathParts) || isObservatoryCreateBlocked(req.method, pathParts, body, process.env.OBSERVATORY_SALES_ENABLED)) {
-        return NextResponse.json({ success: false, message: "Booking unavailable." }, { status: 403, headers: privacyHeaders });
+      const runtimeEnv = process.env;
+      const snapshot = effectiveBookingSettings();
+      if (isWebsiteProductCreateBlocked(req.method, pathParts, body, snapshot.policy) || (isWebsitePaymentGatewayBlocked(req.method, pathParts, body, runtimeEnv["NEXT_PUBLIC_PAYMENT_GATEWAY"], process.env.NEXT_PUBLIC_PAYMENT_GATEWAY) || isWebsiteMockPaymentBlocked(req.method, pathParts, body, runtimeEnv.WEBSITE_BOOKINGS_ENABLED, runtimeEnv["NEXT_PUBLIC_PAYMENT_GATEWAY"]))) {
+        return NextResponse.json({ success: false, message: "Booking or payment unavailable. For an existing booking, contact support to recover payment." }, { status: 403, headers: privacyHeaders });
       }
       init.body = body;
     }

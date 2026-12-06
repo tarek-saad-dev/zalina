@@ -1,4 +1,4 @@
-import { websiteBookingsEnabled } from "@/lib/api/website-booking-sales";
+import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { ApiError } from "@/lib/api/types";
@@ -25,7 +25,8 @@ export default async function EventPage({ params, searchParams }: { params: { lo
       throw new Error("Invalid event edition response");
     }
     if (isPreview && (!("is_preview" in event) || event.is_preview !== true || !("preview_scope" in event) || event.preview_scope !== "landing" || event.purchase_enabled !== false)) notFound();
-    return <EventLanding key={`${params.locale}:${event.slug}:${isPreview}`} event={event} locale={params.locale} preview={isPreview} bookingsEnabled={websiteBookingsEnabled()} />;
+    const snapshot = effectiveBookingSettings();
+    return <EventLanding key={`${params.locale}:${event.slug}:${isPreview}`} event={event} locale={params.locale} preview={isPreview} bookingsEnabled={snapshot.policy.event} mockMode={snapshot.mode === "mock"} />;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || (Boolean(searchParams.preview_token) && [401, 403, 422].includes(error.status)))) notFound();
     throw error;

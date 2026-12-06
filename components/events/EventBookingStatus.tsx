@@ -4,6 +4,7 @@ import { CalendarDays, Check, Clock3, CreditCard, Mail, ShieldCheck, Ticket, Use
 import type { EventBooking } from "@/lib/api/events";
 import { canPayEventBooking, eventDeadlinePassed } from "@/lib/api/event-view";
 import { eventLandingPath } from "@/lib/api/events";
+import { resolvePaymentGateway } from "@/components/book-now/paymentGateway";
 import { initiatePayment } from "@/lib/api/payments";
 import { ApiError } from "@/lib/api/types";
 import { savePendingPaymentBooking } from "@/components/book-now/paymentHandoffStorage";
@@ -32,7 +33,7 @@ export function EventBookingStatus({ reference, locale, booking, refresh, fresh,
     flight.current = true; setBusy(true);
     let redirecting = false;
     try {
-      const session = await initiatePayment(reference, "paymob", locale);
+      const session = await initiatePayment(reference, resolvePaymentGateway(), locale);
       if (!isSafePaymentUrl(session.payment_url) || (process.env.NODE_ENV === "production" && new URL(session.payment_url).protocol !== "https:")) throw new Error("Invalid payment URL");
       savePendingPaymentBooking(booking);
       navigateAfterPaymentInitiation({ paymentUrl: session.payment_url, bookingReference: reference });
