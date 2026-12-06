@@ -8,12 +8,12 @@ import ts from "typescript";
 it("serializes the last capacity slot across processes and recovers after a crash", async () => {
  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "provenance-process-"));
  const source = fs.readFileSync(path.resolve("lib/static-cms/booking-provenance.ts"), "utf8");
- fs.writeFileSync(path.join(dir, "provenance.cjs"), ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText);
+ fs.writeFileSync(path.join(dir, "provenance.cjs"), ts.transpileModule(source, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText);
  fs.writeFileSync(path.join(dir, "worker.cjs"), `
  const Module = require('module'); const load = Module._load;
  Module._load = function(id, ...args) { if (id === 'server-only') return {}; if (id === './store') return {cmsDirectory: () => process.env.DIR}; return load.call(this, id, ...args); };
  const p = require('./provenance.cjs');
- p.withProvenanceLock(async () => { p.prepareProvenance(); process.send('upstream'); await new Promise(r => setTimeout(r, 500)); p.recordProvenance({data:{booking_reference:process.pid.toString()}}, 'mock'); }).then(() => process.send('done'), () => process.send('blocked'));
+ p.withProvenanceLock(async () => { p.prepareProvenance(); process.send('upstream'); await new Promise(r => setTimeout(r, 500)); p.recordProvenance({data:{booking_reference:process.pid.toString()}}, 'mock'); }).then(() => process.send('done'), error => process.send(error?.message === 'Provenance capacity reached' ? 'blocked' : 'error: '+String(error?.stack || error)));
  `);
  const file = path.join(dir, "booking-provenance.json");
  const entries = Array.from({length:9999}, (_, i) => ({digest:i.toString(16).padStart(64, "0"), gateway:"mock", expires:0}));
