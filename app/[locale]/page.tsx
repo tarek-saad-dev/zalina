@@ -41,26 +41,41 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return buildPageMetadata(params.locale, "home", "/");
 }
 
-async function EventHero({ locale }: { locale: string }) {
+// Only public, read-only homepage requests are bounded. A timeout never supplies sales data.
+async function bounded<T>(request: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([request.catch(() => fallback), new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), 5000); })]);
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+function SectionStatus({ locale, pending = false }: { locale: string; pending?: boolean }) {
+  const message = pending ? (locale === "ar" ? "جارٍ تحميل المحتوى…" : "Loading content…") : (locale === "ar" ? "المحتوى غير متاح حالياً." : "Content is temporarily unavailable.");
+  return <div role="status" aria-busy={pending} className="flex min-h-[28rem] items-center justify-center px-6 text-center text-white/70">{message}</div>;
+}
+
+async function EventSlot({ locale }: { locale: string }) {
   const apiLocale = localeFromParams(locale);
-  const announcement = await getEventAnnouncement(apiLocale).catch(() => null);
+  const announcement = await bounded(getEventAnnouncement(apiLocale), null);
   const active = announcement && isEventAnnouncement(announcement) && eventLandingPath(announcement.landing_path, announcement.edition_slug) ? announcement : null;
   // Dates and sales state come only from the matching authoritative edition.
-  const edition = active ? await getEventEdition(active.edition_slug, apiLocale).catch(() => null) : null;
+  const edition = active ? await bounded(getEventEdition(active.edition_slug, apiLocale), null) : null;
   const details = isEventLanding(edition) && edition.slug === active?.edition_slug && edition.event_edition_id === active.event_edition_id && "packages" in edition ? edition : null;
   const event = active ? <EventAnnouncementView announcement={active} locale={locale} edition={details} bookingsEnabled={effectiveBookingSettings().policy.event} /> : null;
-  return <LuxuryHero featuredEvent={active?.type === "card" ? event : null} eventBanner={active?.type === "banner" ? event : null} />;
+  return active?.type === "card" ? <div className="lux-hero-event-slot">{event}</div> : active?.type === "banner" ? <div className="lux-hero-event-banner">{event}</div> : null;
 }
 
 async function Moments({ locale }: { locale: string }) {
   const apiLocale = localeFromParams(locale);
-  const experiences = await getExperiences(apiLocale);
+  const experiences = await bounded(getExperiences(apiLocale), null);
+  if (!experiences) return <SectionStatus locale={locale} />;
   return <SignatureMoments moments={experiencesToMomentCards(experiences, apiLocale)} />;
 }
 
 async function Market({ locale }: { locale: string }) {
   const apiLocale = localeFromParams(locale);
-  const [zones, t] = await Promise.all([getZones(apiLocale), getTranslations({ locale, namespace: "home" })]);
+  const [zones, t] = await Promise.all([bounded(getZones(apiLocale), null), getTranslations({ locale, namespace: "home" })]);
+  if (!zones) return <SectionStatus locale={locale} />;
   const marketZone = findMarketZone(zones) ?? null;
   const name = (locale === "ar" ? marketZone?.name_ar?.trim() : marketZone?.name_en?.trim()) || t("market.defaultZoneName");
   return <MarketShowcase stalls={[marketZoneCoverCard(marketZone)]} zoneName={name} />;
@@ -68,7 +83,8 @@ async function Market({ locale }: { locale: string }) {
 
 async function Gallery({ locale }: { locale: string }) {
   const apiLocale = localeFromParams(locale);
-  const catalog = await loadGalleryCatalog(apiLocale);
+  const catalog = await bounded(loadGalleryCatalog(apiLocale), null);
+  if (!catalog) return <SectionStatus locale={locale} />;
   return <GlimpseGallery items={galleryItemsToCatalogCards(filterGalleryItems(catalog.items, "bubbles"), apiLocale)} />;
 }
 
@@ -77,12 +93,12 @@ export default function Home({ params }: Props) {
   setRequestLocale(locale);
   return (
     <main className="lux-page min-h-screen">
-      <Suspense fallback={<LuxuryHero />}><EventHero locale={locale} /></Suspense>
+      <LuxuryHero eventSlot={<Suspense fallback={null}><EventSlot locale={locale} /></Suspense>} />
       <HeritageStory />
-      <Suspense fallback={<div aria-busy="true" style={{ minHeight: "28rem" }} />}><Moments locale={locale} /></Suspense>
+      <Suspense fallback={<SectionStatus locale={locale} pending />}><Moments locale={locale} /></Suspense>
       <DayNightExperience />
-      <Suspense fallback={<div aria-busy="true" style={{ minHeight: "28rem" }} />}><Market locale={locale} /></Suspense>
-      <Suspense fallback={<div aria-busy="true" style={{ minHeight: "28rem" }} />}><Gallery locale={locale} /></Suspense>
+      <Suspense fallback={<SectionStatus locale={locale} pending />}><Market locale={locale} /></Suspense>
+      <Suspense fallback={<SectionStatus locale={locale} pending />}><Gallery locale={locale} /></Suspense>
       <ZalinaPromise />
       <WeddingShowcase />
       <FinalCTA />

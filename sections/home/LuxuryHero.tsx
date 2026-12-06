@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef } from "react";
-import { FeaturedEventReveal } from "@/components/events/FeaturedEventReveal";
 import Image from "next/image";
 import { useCmsImage, useCmsAlt } from "@/components/static-cms/CmsImagesProvider";
 
@@ -38,7 +37,7 @@ const RAIL_KEYS = [
   { num: "04", key: "weddings", href: "#weddings" },
 ] as const;
 
-export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: React.ReactNode; eventBanner?: React.ReactNode } = {}) {
+export function LuxuryHero({ eventSlot }: { eventSlot?: React.ReactNode } = {}) {
   const t = useTranslations("home.hero");
   const isArabic = useLocale() === "ar";
   const heroImage = useCmsImage("home.hero", NEUTRAL_MEDIA_FALLBACK);
@@ -71,7 +70,7 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
   return (
     <section
       ref={containerRef}
-      className={`relative w-full overflow-hidden${featuredEvent ? " lux-hero--featured" : ""}${eventBanner ? " lux-hero--banner" : ""}`}
+      className="lux-hero relative w-full overflow-hidden"
       style={{ minHeight: "100vh", background: "#050505" }}
     >
       <motion.div className="absolute inset-0" style={{ y: bgY, scale: bgScale }}>
@@ -165,13 +164,12 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
         />
       ))}
 
-      {eventBanner && <div className="lux-hero-event-banner">{eventBanner}</div>}
 
       <motion.div
         className="lux-hero-stage relative z-10 flex flex-col min-h-[100svh] px-5 sm:px-8 md:px-12 lg:px-20 pt-[calc(var(--zalina-nav-height)+env(safe-area-inset-top,0px)+1.5rem)] pb-[calc(11.25rem+env(safe-area-inset-bottom,0px))] sm:min-h-screen sm:justify-center sm:pb-[12.5rem] max-sm:justify-start"
-        style={{ opacity: featuredEvent || eventBanner ? 1 : fadeOut }}
+        style={{ opacity: fadeOut }}
       >
-        <div className={`w-full max-w-7xl mx-auto flex flex-col flex-1 sm:flex-none min-h-0${featuredEvent ? " lux-hero-event-grid" : ""}`}>
+        <div className="lux-hero-event-grid w-full max-w-7xl mx-auto flex flex-col flex-1 sm:flex-none min-h-0">
           <div className="lux-hero-copy flex flex-col flex-1 sm:flex-none mt-2 sm:mt-6 md:mt-10 min-h-0">
             <motion.div
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full self-start"
@@ -306,7 +304,7 @@ export function LuxuryHero({ featuredEvent, eventBanner }: { featuredEvent?: Rea
               </Link>
             </motion.div>
           </div>
-          {featuredEvent && <FeaturedEventReveal>{featuredEvent}</FeaturedEventReveal>}
+          {eventSlot}
         </div>
       </motion.div>
 
