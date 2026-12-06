@@ -16,6 +16,7 @@ import {
   mapCreateError,
   mapPaymentError,
 } from "@/components/book-now/bookingCheckoutRunner";
+import { guardBookingCreate } from "@/components/book-now/guardBookingCreate";
 import { restrictionMessage, isEventRestrictionError } from "@/lib/api/booking-restrictions";
 import type { CheckoutError } from "@/components/book-now/checkoutTypes";
 import { resolvePaymentGateway } from "@/components/book-now/paymentGateway";
@@ -120,7 +121,7 @@ export async function runWeddingCheckout(input: {
 
   try {
     if (!booking) {
-      booking = await create(input.payload, input.locale);
+      booking = await guardBookingCreate("wedding", () => create(input.payload, input.locale));
       savePendingPaymentBooking(booking);
     } else {
       savePendingPaymentBooking(booking);
