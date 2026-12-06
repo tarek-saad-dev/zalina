@@ -35,6 +35,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: { locale: string };
+  searchParams?: { nojs?: string };
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -88,17 +89,21 @@ async function Gallery({ locale }: { locale: string }) {
   return <GlimpseGallery items={galleryItemsToCatalogCards(filterGalleryItems(catalog.items, "bubbles"), apiLocale)} />;
 }
 
-export default function Home({ params }: Props) {
+export default function Home({ params, searchParams }: Props) {
   const { locale } = params;
+  const nojs = searchParams?.nojs === "1";
   setRequestLocale(locale);
   return (
     <main className="lux-page min-h-screen">
-      <LuxuryHero eventSlot={<Suspense fallback={null}><EventSlot locale={locale} /></Suspense>} />
+      {/* Streaming Suspense replacement needs JavaScript. Render without boundaries on
+          the fallback request so its HTML contains the completed server content. */}
+      {!nojs && <noscript><meta httpEquiv="refresh" content={`0;url=/${locale}?nojs=1`} /><a href={`/${locale}?nojs=1`}>{locale === "ar" ? "عرض الصفحة بدون جافاسكريبت" : "View this page without JavaScript"}</a></noscript>}
+      <LuxuryHero eventSlot={nojs ? <EventSlot locale={locale} /> : <Suspense fallback={null}><EventSlot locale={locale} /></Suspense>} />
       <HeritageStory />
-      <Suspense fallback={<SectionStatus locale={locale} pending />}><Moments locale={locale} /></Suspense>
+      {nojs ? <Moments locale={locale} /> : <Suspense fallback={<SectionStatus locale={locale} pending />}><Moments locale={locale} /></Suspense>}
       <DayNightExperience />
-      <Suspense fallback={<SectionStatus locale={locale} pending />}><Market locale={locale} /></Suspense>
-      <Suspense fallback={<SectionStatus locale={locale} pending />}><Gallery locale={locale} /></Suspense>
+      {nojs ? <Market locale={locale} /> : <Suspense fallback={<SectionStatus locale={locale} pending />}><Market locale={locale} /></Suspense>}
+      {nojs ? <Gallery locale={locale} /> : <Suspense fallback={<SectionStatus locale={locale} pending />}><Gallery locale={locale} /></Suspense>}
       <ZalinaPromise />
       <WeddingShowcase />
       <FinalCTA />

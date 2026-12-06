@@ -165,12 +165,11 @@ export function LuxuryHero({ eventSlot }: { eventSlot?: React.ReactNode } = {}) 
       ))}
 
 
-      <motion.div
+      <div
         className="lux-hero-stage relative z-10 flex flex-col min-h-[100svh] px-5 sm:px-8 md:px-12 lg:px-20 pt-[calc(var(--zalina-nav-height)+env(safe-area-inset-top,0px)+1.5rem)] pb-[calc(11.25rem+env(safe-area-inset-bottom,0px))] sm:min-h-screen sm:justify-center sm:pb-[12.5rem] max-sm:justify-start"
-        style={{ opacity: fadeOut }}
       >
         <div className="lux-hero-event-grid w-full max-w-7xl mx-auto flex flex-col flex-1 sm:flex-none min-h-0">
-          <div className="lux-hero-copy flex flex-col flex-1 sm:flex-none mt-2 sm:mt-6 md:mt-10 min-h-0">
+          <motion.div className="lux-hero-copy flex flex-col flex-1 sm:flex-none mt-2 sm:mt-6 md:mt-10 min-h-0" style={{ opacity: fadeOut }}>
             <motion.div
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full self-start"
               style={{
@@ -303,10 +302,10 @@ export function LuxuryHero({ eventSlot }: { eventSlot?: React.ReactNode } = {}) 
                 />
               </Link>
             </motion.div>
-          </div>
+          </motion.div>
           {eventSlot}
         </div>
-      </motion.div>
+      </div>
 
       <div className="lux-hero-rail absolute bottom-0 left-0 right-0 z-20 px-5 sm:px-8 md:px-12 lg:px-20 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-8">
         <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/[0.07] border border-white/[0.08]">
