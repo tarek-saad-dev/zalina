@@ -477,8 +477,9 @@ export class BookingCheckoutRunner {
     } catch (err) {
       this.inFlight = false;
       const restricted = isEventRestrictionError(err) && this.state.booking == null;
-      let safelyRejected = restricted;
-      if (restricted && observatory) {
+      const closed = err instanceof ApiError && err.status === 403 && err.code === "WEBSITE_BOOKING_CLOSED" && this.state.booking == null;
+      let safelyRejected = restricted || closed;
+      if (safelyRejected && observatory) {
         // Only release our exact marker while the original Web Lock is held.
         try {
           if (!attemptMarker || window.localStorage.getItem(key)!==attemptMarker) throw new Error("Marker changed");
@@ -488,7 +489,7 @@ export class BookingCheckoutRunner {
       }
       const mapped: CheckoutError = safelyRejected && restricted
         ? {message:err.message.trim() || restrictionMessage(locale??"en",wizard.productType==="bubble_stay"),status:409,fieldErrors:err.errors,kind:"event_restriction"}
-        : observatory
+        : observatory && !(safelyRejected && closed)
         ? { message: this.copy.observatoryCreateNetwork, status: null, kind: "network" as const }
         : mapCreateError(err, this.copy);
       this.state = {
