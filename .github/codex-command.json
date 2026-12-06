@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 70,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-70-final-capacity-crash-lock-a41b7d0"
+  "request_id": "pr-70-review-c92e629-flock"
 }
