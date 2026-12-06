@@ -21,6 +21,7 @@ import {
 } from "./checkoutTypes";
 import { isEventRestrictionError, restrictionMessage } from "@/lib/api/booking-restrictions";
 import { OBSERVATORY_LOCK, OBSERVATORY_MARKER, readObservatoryMarker } from "./observatoryRecovery";
+import { guardBookingCreate } from "./guardBookingCreate";
 import { prepareBookingPayload } from "./prepareBookingPayload";
 import { resolvePaymentGateway } from "./paymentGateway";
 import {
@@ -72,7 +73,7 @@ export const DEFAULT_CHECKOUT_COPY: CheckoutCopy = {
   rateLimit: "Too many requests. Please wait a moment before trying again.",
   createFailed: "Unable to create your reservation.",
   createNetwork:
-    "We could not confirm whether your reservation was created. Please wait a moment, then check carefully before trying again — do not submit repeatedly.",
+    "We could not confirm whether your reservation was created. Do not retry; contact support to check the previous attempt.",
   observatoryCreateNetwork: "We could not confirm whether your reservation was created. Please contact support to check before making another reservation.",
   createRetry: "Unable to create your reservation. Please try again.",
   incomplete: "Please complete all booking details before continuing.",
@@ -427,14 +428,20 @@ export class BookingCheckoutRunner {
     const createBubbleStay = this.deps.createBubbleStay ?? createBubbleStayBooking;
     const persist = this.deps.persist ?? savePendingPaymentBooking;
 
+    const persistRecovery = (booking: ApiBooking) => {
+      persist(booking);
+      const saved = loadPendingPaymentBooking();
+      if (typeof window !== "undefined" && (saved?.booking_reference !== booking.booking_reference || saved.booking_code !== booking.booking_code)) throw new Error("Booking recovery details were not saved");
+    };
+
     try {
       this.createCount += 1;
       const booking =
         prepared.product === "day_use"
-          ? await createDayUse(prepared.payload, locale)
+          ? await guardBookingCreate("day_use", () => createDayUse(prepared.payload, locale), persistRecovery)
           : prepared.product === "observatory"
             ? await (this.deps.createObservatory ?? createObservatoryBooking)(prepared.payload, locale)
-            : await createBubbleStay(prepared.payload, locale);
+            : await guardBookingCreate("bubble_stay", () => createBubbleStay(prepared.payload, locale), persistRecovery);
 
       if (observatory && (booking?.product_type !== "observatory" || typeof booking?.booking_reference !== "string" || !booking.booking_reference.trim() || typeof booking.booking_code !== "string" || !booking.booking_code.trim())) {
         throw new Error("Invalid Observatory booking response");
@@ -450,7 +457,7 @@ export class BookingCheckoutRunner {
         const known = readObservatoryMarker();
         if (known?.reference !== booking.booking_reference || known.code !== booking.booking_code) throw new Error("Observatory marker promotion was not saved");
       }
-      persist(booking);
+      if (observatory) persist(booking);
       if (observatory) {
         const saved = loadPendingPaymentBooking();
         if (saved?.booking_reference !== booking.booking_reference || saved.booking_code !== booking.booking_code) {

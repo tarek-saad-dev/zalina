@@ -3,7 +3,8 @@ const { spawn } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const { createServer } = require('node:net');
 const { resolve } = require('node:path');
-const { mkdirSync, openSync, closeSync } = require('node:fs');
+const { mkdirSync, openSync, closeSync, mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+const { homedir } = require('node:os');
 const assert = require('node:assert/strict');
 const root = resolve(__dirname, '..');
 const evidence = resolve(root, 'artifacts/observatory-browser');
@@ -69,6 +70,17 @@ async function main() {
   if(process.platform!=='linux') throw new Error('QA launcher requires Linux process groups');
   mkdirSync(evidence,{recursive:true});
   await requireFree(4188); await requireFree(3000);
+  // The CMS rejects storage under the checkout and system temporary directory.
+  const storage = mkdtempSync(resolve(homedir(), '.zalina-observatory-qa-'));
+  env.ZALINA_STATIC_CMS_DIR = storage;
+  const products = Object.fromEntries(['event','day_use','observatory','bubble_stay','wedding'].map(k => [k, false]));
+  const closed = {mode:'closed', products};
+  const mockChoice = {mode:'mock', products:Object.fromEntries(Object.keys(products).map(k => [k,true]))};
+  const save = (version, previous, next) => {
+    const at = new Date().toISOString();
+    writeFileSync(resolve(storage,'booking-settings.json'), JSON.stringify({version,updatedAt:at,choice:next,audit:[{at,actor:'CMS administrator',previous,next}]}), {mode:0o600});
+  };
+  save(1, closed, closed);
   const mock=launch([resolve(__dirname,'observatory-acceptance-mock.cjs')],'fixture','disabled');
   const prove=async response=>(await response.json()).data?.fixture_nonce===nonce;
   try {
@@ -76,6 +88,7 @@ async function main() {
     for(const mode of ['closed','disabled','enabled','mock']) {
       if(interrupted) throw new Error('QA interrupted');
       await requireFree(3000);
+      save(mode === 'closed' ? 1 : 2, closed, mode === 'closed' ? closed : mockChoice);
       // Each smoke run can change the catalog response; restore the fixture before readiness.
       const reset = await fetch(fixture+'/__fixture', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'});
       assert.equal(reset.status, 200, 'Fixture reset failed');
@@ -91,6 +104,6 @@ async function main() {
         } finally { await stop(smoke); }
       } finally { await stop(app); }
     }
-  } finally { await stop(mock); }
+  } finally { await stop(mock); rmSync(storage,{recursive:true,force:true}); }
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{for(const entry of [...children]) await stop(entry);});

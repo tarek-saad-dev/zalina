@@ -23,13 +23,25 @@ export function BookingManagement({arabic}:{arabic:boolean}) {
   {message&&<p role="status">{message}</p>}
   {!data && <button onClick={()=>void load().catch(e=>setMessage(e.message))} className="rounded border border-white/30 px-4 py-2">{t("إعادة تحميل","Reload")}</button>}
   {data&&<>
+   {data.settings.version===0 && <p>{t("الإعدادات غير مهيأة والحجز مغلق. احفظ الوضع المغلق أولاً.","Settings are uninitialized and bookings are closed. Save Closed to initialize first.")}</p>}
    <p>{t("الوضع المحفوظ","Saved requested mode")}: {data.settings.choice?.mode || t("إعدادات البيئة","Environment defaults")} · {t("الوضع الفعلي","Effective mode")}: {data.effective.mode}</p>
    <p className="text-sm text-white/60">{t("آخر حفظ","Last saved")}: {data.settings.updatedAt || "—"}</p>
    <label className="block">{t("الوضع المطلوب","Requested mode")} <select value={choice.mode} onChange={e=>{setReset(false);setChoice({...choice,mode:e.target.value as Choice["mode"]});}} className="ml-2 rounded bg-[#30281c] p-2">
     <option value="closed">{t("مغلق","Closed")}</option><option value="mock" disabled={!data.capabilities.mock}>{t("تجريبي","Mock")}</option><option value="live" disabled={!data.capabilities.live}>{t("مباشر","Live")}</option>
    </select></label>
    <p className="text-sm text-white/60">{t("الخيارات غير المتاحة مقفولة بإعدادات البيئة أو بوابة الدفع.","Unavailable modes are locked by the environment or payment gateway.")}</p>
-   <div className="grid gap-3 sm:grid-cols-2">{products.map(([key,ar,en])=><label key={key} className="flex items-center gap-3"><input type="checkbox" checked={choice.products[key]} onChange={e=>{setReset(false);setChoice({...choice,products:{...choice.products,[key]:e.target.checked}});}} /> {t(ar,en)} <span className="text-xs text-white/60">({data.effective.policy[key]?t("متاح فعلياً","effective: on"):t("مغلق فعلياً","effective: off")})</span></label>)}</div>
+   <div className="flex flex-wrap gap-3">
+    <button type="button" disabled={busy || (!data.capabilities.mock && !data.capabilities.live)} onClick={()=>{setReset(false);setChoice({mode:data.capabilities.mock?"mock":"live",products:Object.fromEntries(products.map(([key])=>[key,true])) as Record<Product,boolean>});}} className="rounded border border-[#D4AF37]/60 px-4 py-2 disabled:opacity-50">{t("فتح الكل","Open all")}</button>
+    <button type="button" disabled={busy} onClick={()=>{setReset(false);setChoice({mode:"closed",products:Object.fromEntries(products.map(([key])=>[key,false])) as Record<Product,boolean>});}} className="rounded border border-white/30 px-4 py-2 disabled:opacity-50">{t("إغلاق الكل","Close all")}</button>
+   </div>
+   <div className="grid gap-3">{products.map(([key,ar,en])=><div key={key} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3">
+    <div><p className="font-medium">{t(ar,en)}</p><p className="text-xs text-white/70">{t("الحالة الحالية","Current status")}: {data.effective.policy[key]?t("الحجز مفتوح","Booking open"):t("قريباً","Coming Soon")}</p></div>
+    <div role="group" aria-label={t(ar,en)} className="flex gap-1">
+     <button type="button" disabled={busy} aria-pressed={!choice.products[key]} onClick={()=>{setReset(false);setChoice(prev=>({...prev,products:{...prev.products,[key]:false}}));}} className={`rounded px-3 py-2 text-sm ${!choice.products[key]?"bg-white/20":"border border-white/20"}`}>{t("قريباً","Coming Soon")}</button>
+     <button type="button" disabled={busy} aria-pressed={choice.products[key]} onClick={()=>{setReset(false);setChoice(prev=>({...prev,products:{...prev.products,[key]:true}}));}} className={`rounded px-3 py-2 text-sm ${choice.products[key]?"bg-[#D4AF37] text-black":"border border-white/20"}`}>{t("مفتوح","Open")}</button>
+    </div>
+   </div>)}</div>
+   <p className="text-sm text-white/70">{t("اضغط حفظ لتطبيق الاختيارات. الوضع المغلق العام يمنع جميع الحجوزات الجديدة مهما كانت اختيارات الخدمات.","Press Save to apply selections. Global Closed mode blocks all new bookings regardless of the individual selections.")}</p>
    <div className="flex flex-wrap gap-3"><button disabled={busy} onClick={()=>void save()} className="rounded bg-[#D4AF37] px-4 py-2 text-black disabled:opacity-50">{t("حفظ","Save")}</button><button disabled={busy} onClick={()=>{setReset(true);setMessage(t("اضغط حفظ لاستعادة إعدادات البيئة","Press Save to restore environment defaults"));}} className="rounded border border-white/30 px-4 py-2">{t("استعادة إعدادات البيئة","Reset to environment defaults")}</button><button onClick={()=>void load().catch(e=>setMessage(e.message))} className="rounded border border-white/30 px-4 py-2">{t("إعادة تحميل","Reload")}</button></div>
    {reset&&<p>{t("سيتم استخدام إعدادات البيئة عند الحفظ.","Saving will use environment defaults.")}</p>}
    <h3>{t("سجل التغييرات الأخير","Recent audit")}</h3><ul className="space-y-2 text-sm text-white/70">{data.settings.audit.map((a,i)=><li key={i}>{a.at} · {t("مدير النظام","CMS administrator")}: {a.previous?.mode || t("إعدادات البيئة","environment defaults")} → {a.next?.mode || t("إعدادات البيئة","environment defaults")} <span className="break-all">{JSON.stringify(a.previous?.products ?? {})} → {JSON.stringify(a.next?.products ?? {})}</span></li>)}</ul>

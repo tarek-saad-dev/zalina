@@ -89,7 +89,7 @@ async function isolated(browser, options = {}) {
           await reserve.waitFor();
           await verifyFixtureProxy();
           await reserve.click();
-          await page.waitForURL('**/booking/FIXTURE-1',{timeout:30000});
+          await page.waitForURL(/\/booking\/FIXTURE-\d+$/,{timeout:30000});
           const state = await counts();
           assert.equal(state.create,1); assert.equal(state.pay,1); assert.equal(state.lastGateway,'mock');
           assert.deepEqual(state.lastCreate,{product_type:'observatory',visit_date:date,guests:2,guest_name:'Fixture Guest',guest_email:'fixture@example.invalid',guest_phone:'01000000000'});

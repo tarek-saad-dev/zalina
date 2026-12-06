@@ -16,6 +16,7 @@ import {
   mapCreateError,
   mapPaymentError,
 } from "@/components/book-now/bookingCheckoutRunner";
+import { guardBookingCreate } from "@/components/book-now/guardBookingCreate";
 import { restrictionMessage, isEventRestrictionError } from "@/lib/api/booking-restrictions";
 import type { CheckoutError } from "@/components/book-now/checkoutTypes";
 import { resolvePaymentGateway } from "@/components/book-now/paymentGateway";
@@ -23,7 +24,7 @@ import {
   isSafePaymentUrl,
   navigateAfterPaymentInitiation,
 } from "@/components/book-now/paymentUrl";
-import { savePendingPaymentBooking } from "@/components/book-now/paymentHandoffStorage";
+import { loadPendingPaymentBooking, savePendingPaymentBooking } from "@/components/book-now/paymentHandoffStorage";
 
 export type WeddingCheckoutPhase =
   | "idle"
@@ -120,8 +121,11 @@ export async function runWeddingCheckout(input: {
 
   try {
     if (!booking) {
-      booking = await create(input.payload, input.locale);
-      savePendingPaymentBooking(booking);
+      booking = await guardBookingCreate("wedding", () => create(input.payload, input.locale), (created) => {
+        savePendingPaymentBooking(created);
+        const saved = loadPendingPaymentBooking();
+        if (typeof window !== "undefined" && (saved?.booking_reference !== created.booking_reference || saved.booking_code !== created.booking_code)) throw new Error("Booking recovery details were not saved");
+      });
     } else {
       savePendingPaymentBooking(booking);
     }

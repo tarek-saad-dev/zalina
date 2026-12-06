@@ -305,7 +305,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
     }
   };
   const handleCheckoutCta = async () => {
-    if (checkingObservatory.current || isBusy || dateFlight.current) return;
+    if (checkingObservatory.current || isBusy || dateFlight.current || (!checkout.booking && checkout.error?.kind === "network" && state.productType !== "observatory")) return;
     if (!checkout.booking && policy && state.productType && !policy[state.productType]) return;
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
     if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
@@ -350,7 +350,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
 
   const lastStepCanProceed =
     isLastStep &&
-    canSubmit && !interactionBusy &&
+    canSubmit && !interactionBusy && !(!checkout.booking && checkout.error?.kind === "network" && state.productType !== "observatory") &&
     (state.productType !== "observatory" || observatoryAvailable || checkout.booking != null) &&
     productSelectionValid &&
     (state.lanternAddOnId == null || lanternSelected) &&

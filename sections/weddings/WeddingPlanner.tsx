@@ -86,6 +86,7 @@ export function WeddingPlanner({
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [uncertainCreate, setUncertainCreate] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [heldBooking, setHeldBooking] = useState<ApiBooking | null>(null);
 
@@ -215,7 +216,7 @@ export function WeddingPlanner({
 
   async function onSecure(e: FormEvent) {
     e.preventDefault();
-    if (submitLock.current || availLoading || !selected || !date || !guestsValid || !availability?.available) return;
+    if (submitLock.current || uncertainCreate || availLoading || !selected || !date || !guestsValid || !availability?.available) return;
     if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
       setCheckoutError(
         locale === "ar"
@@ -253,8 +254,9 @@ export function WeddingPlanner({
     if (!result.ok) {
       submitLock.current=false;
       setCheckoutBusy(false);
+      if (!result.booking && result.error.kind === "network") setUncertainCreate(true);
       if (result.booking) setHeldBooking(result.booking);
-      setCheckoutError(result.error.message);
+      setCheckoutError(!result.booking && result.error.kind === "network" && locale === "ar" ? "تعذّر التأكد مما إذا تم إنشاء حجزكم. لا تعيدوا المحاولة؛ يرجى التواصل مع الدعم للتحقق من المحاولة السابقة." : result.error.message);
       if(result.error.kind==="event_restriction"&&!result.booking){setDate("");setAvailability(null);return;}
       if (result.error.kind === "validation" || result.error.status === 422) {
         void runAvailability(selected, date, guestsNumber);
@@ -846,7 +848,7 @@ export function WeddingPlanner({
                     <button
                       type="submit"
                       className="zones-btn-gold zones-radius-pill inline-flex w-full items-center justify-center h-12 mt-7 px-7 text-[12px] font-medium tracking-[0.14em] uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zones-gold)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--zones-bg)] disabled:opacity-60 disabled:pointer-events-none"
-                      disabled={checkoutBusy}
+                      disabled={checkoutBusy || uncertainCreate}
                     >
                       {checkoutBusy
                         ? pickLocale(locale, WEDDING_COPY.planSecuring)

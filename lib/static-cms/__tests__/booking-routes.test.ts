@@ -28,7 +28,7 @@ describe("booking settings HTTP handlers", () => {
  it("reads fresh storage without creating it, saves, and rejects stale versions", async () => {
   expect((await GET(request("GET"))).status).toBe(200);
   expect(fs.existsSync(process.env.TEST_BOOKING_DIR!)).toBe(false);
-  const body=JSON.stringify({version:0,choice,confirmLive:false});
+  const body=JSON.stringify({version:0,choice:{...choice,mode:"closed"},confirmLive:false});
   expect((await PATCH(request("PATCH",body))).status).toBe(200);
   const file=path.join(process.env.TEST_BOOKING_DIR!,"booking-settings.json"); const saved=fs.readFileSync(file,"utf8");
   expect((await PATCH(request("PATCH",body))).status).toBe(409);

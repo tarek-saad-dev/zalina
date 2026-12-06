@@ -9,7 +9,7 @@ export const bookingProducts: WebsiteProduct[] = ["event", "day_use", "observato
 export type BookingChoice = { mode: "closed" | "mock" | "live"; products: Record<WebsiteProduct, boolean> };
 type Audit = { at: string; actor: "CMS administrator"; previous: BookingChoice | null; next: BookingChoice | null };
 export type BookingSettings = { version: number; updatedAt: string | null; choice: BookingChoice | null; audit: Audit[] };
-const empty = (): BookingSettings => ({version: 0, updatedAt: null, choice: null, audit: []});
+const empty = (): BookingSettings => ({version: 0, updatedAt: null, choice: {mode: "closed", products: Object.fromEntries(bookingProducts.map(k => [k, false])) as Record<WebsiteProduct, boolean>}, audit: []});
 function validChoice(value: unknown): value is BookingChoice {
  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
  const v = value as Record<string, unknown>;
@@ -39,6 +39,7 @@ export function saveBookingSettings(version: number, choice: unknown, confirmLiv
  const dir = cmsDirectory(); if (!dir) throw new Error("Storage unavailable");
  const previous = readBookingSettings();
  if (previous.version !== version) throw new Error("Conflict");
+ if (previous.version === 0 && (!choice || choice.mode !== "closed")) throw new Error("Invalid settings");
  fs.mkdirSync(dir, {recursive:true, mode:0o700});
  const at = new Date().toISOString();
  const entry: Audit = {at, actor:"CMS administrator", previous: previous.choice, next: choice};
