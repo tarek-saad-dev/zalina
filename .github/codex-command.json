@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
+  "action": "FIX_FINDINGS",
   "number": 70,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-70-final-review-f665c23"
+  "request_id": "pr-70-three-client-ambiguous-create-f665c23"
 }
