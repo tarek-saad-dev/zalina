@@ -11,11 +11,13 @@ function cls(shifts) {
 const metrics = ['fcp', 'lcp', 'cls', 'transferredBytes'];
 function compare(base, candidate) {
   const errors = [], comparisons = [];
-  if (!candidate.passed || !base.browserVersion || base.browserVersion !== candidate.browserVersion || !base.window || base.window !== candidate.window || !base.cache || base.cache !== candidate.cache) errors.push('Candidate must pass and reports must use the same recorded browser version');
+  const valid = report => report && typeof report === 'object' && typeof report.passed === 'boolean' && Array.isArray(report.failures) && report.failures.every(f => f && typeof f.scenario === 'string' && typeof f.error === 'string') && report.passed === (report.failures.length === 0) && Array.isArray(report.results);
+  if (!valid(base) || !valid(candidate)) return {passed:false, errors:['Malformed report or acceptance flag'], comparisons};
+  if (candidate.passed !== true || !base.browserVersion || base.browserVersion !== candidate.browserVersion || !base.window || base.window !== candidate.window || !base.cache || base.cache !== candidate.cache) errors.push('Candidate must pass and reports must use the same recorded browser version');
   const index = report => {
     const map = new Map();
     for (const row of report.results || []) {
-      if (!row.scenario || map.has(row.scenario)) errors.push('Missing or duplicate scenario');
+      if (!row || typeof row !== 'object' || typeof row.scenario !== 'string' || !row.scenario || map.has(row.scenario)) { errors.push('Malformed or duplicate scenario'); continue; }
       map.set(row.scenario, row);
     }
     return map;

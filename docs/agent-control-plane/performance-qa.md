@@ -22,6 +22,8 @@ The full SHA must equal HEAD. Output must be outside the checkout. The script re
 
 ## Browser lab procedure
 
+**Blocked:** The trusted launcher and independently checked source/build/server provenance are not implemented. The comparison command fails closed; do not treat browser reports as exact-head evidence. Implement and independently review that binding before running the procedure below.
+
 Use a disposable, network-isolated environment, no production secrets, and mock payment configuration. Install a reviewed pinned Playwright and matching Chromium in the trusted harness environment. In each candidate/base checkout, start `node "$TRUSTED_HARNESS/scripts/event-acceptance-mock.cjs"`, build with `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:4187`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000`, `NEXT_PUBLIC_PAYMENT_GATEWAY=mock`, then start the production server on loopback port 3000. Use the trusted harness path for both runs:
 
 ```sh

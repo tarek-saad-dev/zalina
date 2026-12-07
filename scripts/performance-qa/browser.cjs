@@ -79,7 +79,7 @@ async function counts() { return (await (await fetch(fixture)).json()).data; }
       } catch (e) { report.failures.push({scenario,error:String(e.stack || e)}); }
       finally { if (context) await context.close(); }
     }
-    // No-JS fallback must retain the query when following the hero booking link.
+    // Wait for the no-JS fallback to make the hero usable before checking the URL.
     for (const locale of ['en','ar']) {
       const scenario = `${locale}-no-js`;
       const context = await browser.newContext({javaScriptEnabled:false,serviceWorkers:'block'});
@@ -87,8 +87,19 @@ async function counts() { return (await (await fetch(fixture)).json()).data; }
         await context.route('**/*', route => { const r=route.request(), u=new URL(r.url()); return u.hostname==='127.0.0.1' && ['3000','4187'].includes(u.port) && ['GET','HEAD'].includes(r.method()) ? route.continue() : route.abort(); });
         const page = await context.newPage();
         await page.goto(`${origin}/${locale}?qa=preserved`,{waitUntil:'load',timeout:90000});
+        const link = page.locator('main > section:first-child .lux-hero-cta a[href*="/book-now"]');
+        await link.waitFor({state:'visible', timeout:15000});
+        await page.waitForFunction(el => {
+          const rect = el.getBoundingClientRect();
+          for (let node = el; node; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) <= 0) return false;
+          }
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return !!hit && (hit === el || el.contains(hit));
+        }, await link.elementHandle(), {timeout:15000});
         assert.equal(new URL(page.url()).searchParams.get('qa'),'preserved');
-        const link = page.locator('main > section:first-child .lux-hero-cta a[href*="/book-now"]'); await link.click();
+        await link.click();
         assert.match(new URL(page.url()).pathname, /\/book-now\/?$/);
         const status = await counts(); assert.equal(status.create,0); assert.equal(status.pay,0);
       } catch(e) { report.failures.push({scenario,error:String(e.stack || e)}); }
