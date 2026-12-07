@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
+  "action": "FIX_FINDINGS",
   "number": 86,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-86-review-cbbc97de-failed-gate"
+  "request_id": "pr-86-fix-cbbc97de-types-queued-callbacks"
 }
