@@ -10,6 +10,7 @@ vi.mock("lenis", () => ({ default: class {
   on() {} raf() {} resize() {}
   destroy() { this.destroyed = true; }
 } }));
+import { ScrollTrigger } from "@/lib/motion/gsap";
 import { SmoothScrollProvider, useSmoothScroll } from "../SmoothScrollProvider";
 
 let classes: Set<string>;
@@ -17,24 +18,25 @@ let listeners: Set<EventListener>;
 let frames: Map<number, FrameRequestCallback>;
 let disconnected: boolean;
 let hidden: boolean;
-let renderer: ReactTestRenderer;
+let renderer: ReactTestRenderer | null;
+let observerCallback: ResizeObserverCallback;
 let state: ReturnType<typeof useSmoothScroll>;
 function Consumer() { state = useSmoothScroll(); return null; }
 
 beforeEach(() => {
-  mocks.ticker.clear(); mocks.instances.length = 0; mocks.observeThrows = false; mocks.disconnectThrows = false;
+  vi.clearAllMocks(); renderer = null; mocks.ticker.clear(); mocks.instances.length = 0; mocks.observeThrows = false; mocks.disconnectThrows = false;
   classes = new Set(["unrelated", "lenis"]); listeners = new Set(); frames = new Map(); disconnected = false; hidden = false;
   vi.stubGlobal("document", { body: {}, get hidden() { return hidden; }, documentElement: { classList: {
     add: (...names: string[]) => names.forEach(name => classes.add(name)),
     remove: (...names: string[]) => names.forEach(name => classes.delete(name)),
     contains: (name: string) => classes.has(name),
   } }, addEventListener: (_: string, fn: EventListener) => listeners.add(fn), removeEventListener: (_: string, fn: EventListener) => listeners.delete(fn) });
-  vi.stubGlobal("ResizeObserver", class { observe() { if (mocks.observeThrows) throw Error("observe"); } disconnect() { disconnected = true; if (mocks.disconnectThrows) throw Error("disconnect"); } });
+  vi.stubGlobal("ResizeObserver", class { constructor(callback: ResizeObserverCallback) { observerCallback = callback; } observe() { if (mocks.observeThrows) throw Error("observe"); } disconnect() { disconnected = true; if (mocks.disconnectThrows) throw Error("disconnect"); } });
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frames.set(1, fn); return 1; });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
 });
-afterEach(() => { if (renderer) act(() => renderer.unmount()); vi.unstubAllGlobals(); });
-async function mount() { await act(async () => { renderer = create(React.createElement(SmoothScrollProvider, { enabled: true }, React.createElement(Consumer))); }); }
+afterEach(() => { if (renderer) act(() => renderer?.unmount()); vi.unstubAllGlobals(); });
+async function mount() { await act(async () => { renderer = create(React.createElement(SmoothScrollProvider, { enabled: true, children: React.createElement(Consumer) })); }); }
 
 describe("smooth scroll lifecycle", () => {
   it("releases partially acquired resources when observation fails, even if cleanup throws", async () => {
@@ -55,9 +57,28 @@ describe("smooth scroll lifecycle", () => {
     expect(mocks.ticker.size).toBe(0);
     hidden = false; listeners.forEach(fn => fn(new Event("visibilitychange")));
     expect(mocks.ticker.size).toBe(1);
-    act(() => renderer.unmount());
+    act(() => renderer?.unmount()); renderer = null;
     expect(mocks.instances[0].destroyed).toBe(true);
     expect(mocks.ticker.size).toBe(0); expect(listeners.size).toBe(0); expect(frames.size).toBe(0);
     expect([...classes].sort()).toEqual(["lenis", "unrelated"]);
+  });
+  it("ignores callbacks retained after teardown", async () => {
+    await mount();
+    const instance = mocks.instances[0];
+    const resize = vi.spyOn(instance, "resize");
+    const raf = vi.spyOn(instance, "raf");
+    const queuedFrame = frames.get(1)!;
+    const queuedTick = [...mocks.ticker][0];
+    const queuedVisibility = [...listeners][0];
+    act(() => renderer?.unmount()); renderer = null;
+    observerCallback([], {} as ResizeObserver);
+    queuedFrame(0);
+    queuedTick(1);
+    queuedVisibility(new Event("visibilitychange"));
+    expect(frames.size).toBe(0);
+    expect(resize).not.toHaveBeenCalled();
+    expect(raf).not.toHaveBeenCalled();
+    expect(ScrollTrigger.refresh).not.toHaveBeenCalled();
+    expect(mocks.ticker.size).toBe(0);
   });
 });

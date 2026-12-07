@@ -33,19 +33,25 @@ export function SmoothScrollProvider({ children, enabled = false }: { children: 
       if (tickerAttached) safely(() => gsap.ticker.remove(tick));
       if (listenerAttached) safely(() => document.removeEventListener("visibilitychange", visibility));
       if (instance) safely(() => instance?.destroy());
+      observer = null; frame = null; instance = null; tickerAttached = false; listenerAttached = false;
       if (initializationStarted) for (const name of classNames) safely(() => {
         if (originalClasses.has(name)) root.classList.add(name);
         else root.classList.remove(name);
       });
     };
-    const tick = (time: number) => instance?.raf(time * 1000);
+    const tick = (time: number) => { if (!tornDown && !cancelled) instance?.raf(time * 1000); };
     const visibility = () => {
+      if (tornDown || cancelled || !instance) return;
       if (document.hidden && tickerAttached) { gsap.ticker.remove(tick); tickerAttached = false; }
       else if (!document.hidden && !tickerAttached && instance) { tickerAttached = true; gsap.ticker.add(tick); }
     };
     const scheduleRefresh = () => {
-      if (frame !== null) return;
-      frame = requestAnimationFrame(() => { frame = null; instance?.resize(); ScrollTrigger.refresh(); });
+      if (tornDown || cancelled || !instance || frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (tornDown || cancelled || !instance) return;
+        instance.resize(); ScrollTrigger.refresh();
+      });
     };
     void import("lenis").then(({ default: LenisClass }) => {
       if (cancelled) return;
