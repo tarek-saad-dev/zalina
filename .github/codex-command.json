@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 75,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-75-fix-74d0998-review-2"
+  "request_id": "pr-75-review-66d28f4"
 }
