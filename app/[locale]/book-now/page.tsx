@@ -24,7 +24,9 @@ export default async function BookNow({ params }: Props) {
   const locale = localeFromParams(params.locale);
   const snapshot = effectiveBookingSettings();
   if (![snapshot.policy.day_use, snapshot.policy.observatory, snapshot.policy.bubble_stay].some(Boolean)) return <BookingComingSoon />;
-  const accommodations = await listAccommodationTypes({ locale });
+  const accommodations = snapshot.policy.bubble_stay
+    ? await listAccommodationTypes({ locale })
+    : [];
 
   const catalog = {
     accommodationTypes: accommodations

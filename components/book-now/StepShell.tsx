@@ -42,7 +42,7 @@ interface StepShellProps {
   observatoryStatus: "loading" | "ready" | "error";
   onReloadObservatory: () => void;
   lanternOption: BookableTicketAddOn | null;
-  lanternStatus: "loading" | "ready" | "error";
+  lanternStatus: "idle" | "loading" | "ready" | "error";
   onToggleLantern: () => void;
   dayUseSettings: DayUseSettings | null;
   dayUseSettingsStatus: "idle" | "loading" | "ready" | "error";

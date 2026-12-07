@@ -35,10 +35,10 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   const observatory = observatoryQuery.product;
   const observatoryAvailable = (policy?.observatory ?? observatorySalesEnabled) && observatoryQuery.status === "ready" && observatory != null;
   const dayUseQuery = useDayUseSettings({
-    enabled: true,
+    enabled: policy?.day_use ?? true,
     locale,
   });
-  const ticketAddOnQuery = useTicketAddOns(locale);
+  const ticketAddOnQuery = useTicketAddOns(locale, policy?.day_use ?? true);
 
   const {
     state,
@@ -109,7 +109,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
 
   // Never submit an add-on that has disappeared, changed currency, or is not checkout-ready.
   useEffect(() => {
-    if (!operationLocked.current && state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && !lanternSelected) {
+    if (!operationLocked.current && state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && ticketAddOnQuery.status !== "idle" && !lanternSelected) {
       setLanternAddOnId(null);
     }
   }, [state.lanternAddOnId, ticketAddOnQuery.status, lanternSelected, setLanternAddOnId]);
