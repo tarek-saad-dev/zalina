@@ -1,0 +1,7 @@
+# Issue 77: independent motion-core slice
+
+The capability policy starts conservatively and enables desktop enhancements only after browser detection. Reduced motion, coarse pointer, data saving, slow connections, and reported low memory or core counts disable heavy effects. Missing optional hardware and network signals are not interpreted as low-end; a known fine hover pointer and desktop layout are still required for smooth scrolling and pinning. Signals are neither persisted nor transmitted.
+
+Lenis is loaded only for the eligible tier. Its ticker, body observer and refresh scheduling exist only while that instance exists; refresh requests are coalesced, pending frames are cancelled on cleanup, and the Lenis ticker is detached in hidden tabs. GSAP's global lag smoothing is untouched. Shared GSAP registration remains in place because existing reveal and motion utilities depend on those plugins. This does not stop unrelated GSAP animations or change route-specific animation and carousel behavior.
+
+The locally available branches for PRs #75, #83 and #84 have no changed paths in this slice. Integration still requires testing against their final heads. No production measurements, real-device tests, browser visual checks or field INP measurements were performed in this workspace. The changes above describe code behavior, not measured speedups. Route-level bundle sizes, lab performance and browser interaction checks remain necessary before release readiness.
