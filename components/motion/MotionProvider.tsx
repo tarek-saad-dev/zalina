@@ -1,100 +1,37 @@
 "use client";
 
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { registerGSAP } from "@/lib/motion/gsap";
-import {
-  getDeviceCapability,
-  type DeviceCapability,
-} from "@/lib/motion/deviceCapability";
-import {
-  getPrefersReducedMotion,
-  subscribeReducedMotion,
-} from "@/lib/motion/reducedMotion";
+import { defaultCapability, getDeviceCapability, type DeviceCapability } from "@/lib/motion/deviceCapability";
 import { SmoothScrollProvider } from "./SmoothScrollProvider";
 
-type MotionContextValue = {
-  ready: boolean;
-  reducedMotion: boolean;
-  capability: DeviceCapability;
-};
+type MotionContextValue = { ready: boolean; reducedMotion: boolean; capability: DeviceCapability };
+const MotionContext = createContext<MotionContextValue>({ ready: false, reducedMotion: false, capability: defaultCapability });
+export function useMotion() { return useContext(MotionContext); }
 
-const MotionContext = createContext<MotionContextValue>({
-  ready: false,
-  reducedMotion: false,
-  capability: {
-    tier: "desktop",
-    prefersSmoothScroll: false,
-    canHover: true,
-    isCoarsePointer: false,
-    allowParallax: true,
-    allowPinning: true,
-    allowHorizontalScrollStory: true,
-    allowContinuousDecoration: true,
-  },
-});
-
-export function useMotion() {
-  return useContext(MotionContext);
-}
-
-/**
- * Root motion shell: register GSAP once, expose capability + reduced-motion,
- * mount Lenis (desktop only) via SmoothScrollProvider.
- *
- * Framer Motion stays installed for menus / small UI — do not animate the same
- * property with both libraries on one element.
- */
 export function MotionProvider({ children }: { children: React.ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const [capability, setCapability] = useState<DeviceCapability>(() =>
-    ({
-          tier: "desktop" as const,
-          prefersSmoothScroll: false,
-          canHover: true,
-          isCoarsePointer: false,
-          allowParallax: true,
-          allowPinning: true,
-          allowHorizontalScrollStory: true,
-          allowContinuousDecoration: true,
-        })
-  );
-
+  const [state, setState] = useState<MotionContextValue>({ ready: false, reducedMotion: false, capability: defaultCapability });
   useEffect(() => {
     registerGSAP();
-    setReducedMotion(getPrefersReducedMotion());
-    setCapability(getDeviceCapability());
-    setReady(true);
-
-    const unsub = subscribeReducedMotion((prefers) => {
-      setReducedMotion(prefers);
-      setCapability(getDeviceCapability());
-      document.documentElement.dataset.reducedMotion = prefers ? "true" : "false";
-    });
-
-    const refreshCapability = () => setCapability(getDeviceCapability());
-    window.addEventListener("resize", refreshCapability, { passive: true });
-
+    if (typeof window.matchMedia !== "function") {
+      setState({ ready: true, reducedMotion: false, capability: getDeviceCapability() });
+      return;
+    }
+    const queries = ["(max-width: 767px)", "(min-width: 1024px)", "(hover: hover) and (pointer: fine)", "(pointer: coarse)", "(prefers-reduced-motion: reduce)"].map(query => window.matchMedia(query));
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
+    const update = () => {
+      const reducedMotion = queries[4].matches;
+      document.documentElement.dataset.reducedMotion = String(reducedMotion);
+      setState({ ready: true, reducedMotion, capability: getDeviceCapability() });
+    };
+    update();
+    queries.forEach(query => query.addEventListener?.("change", update));
+    connection?.addEventListener("change", update);
     return () => {
-      unsub();
-      window.removeEventListener("resize", refreshCapability);
+      queries.forEach(query => query.removeEventListener?.("change", update));
+      connection?.removeEventListener("change", update);
     };
   }, []);
-
-  const value = useMemo(
-    () => ({ ready, reducedMotion, capability }),
-    [ready, reducedMotion, capability]
-  );
-
-  return (
-    <MotionContext.Provider value={value}>
-      <SmoothScrollProvider>{children}</SmoothScrollProvider>
-    </MotionContext.Provider>
-  );
+  const value = useMemo(() => state, [state]);
+  return <MotionContext.Provider value={value}><SmoothScrollProvider enabled={state.ready && state.capability.prefersSmoothScroll}>{children}</SmoothScrollProvider></MotionContext.Provider>;
 }

@@ -1,16 +1,7 @@
-/**
- * Device capability for motion — prefer pointer/hover over width alone.
- *
- * Desktop / high capability: cinematic timelines, parallax, pin, richer image motion
- * Tablet: reduced parallax, limited pin, simpler reveals
- * Mobile: native scroll, minimal transforms, no pin hijack, simple crossfades
- */
-
+/** Motion decisions use transient browser signals only; nothing is stored or sent. */
 export type MotionTier = "desktop" | "tablet" | "mobile";
-
 export type DeviceCapability = {
   tier: MotionTier;
-  /** Fine pointer + hover — suitable for Lenis / heavy scroll storytelling */
   prefersSmoothScroll: boolean;
   canHover: boolean;
   isCoarsePointer: boolean;
@@ -20,65 +11,50 @@ export type DeviceCapability = {
   allowContinuousDecoration: boolean;
 };
 
-function mq(query: string): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia(query).matches;
+export type CapabilitySignals = {
+  width?: number;
+  canHover?: boolean;
+  isCoarsePointer?: boolean;
+  reducedMotion?: boolean;
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
+  saveData?: boolean;
+  effectiveType?: string;
+};
+
+export function computeDeviceCapability(signals: CapabilitySignals): DeviceCapability {
+  const tier: MotionTier = signals.width === undefined || signals.width < 768
+    ? "mobile" : signals.width < 1024 ? "tablet" : "desktop";
+  const constrained = signals.reducedMotion === true || signals.isCoarsePointer === true ||
+    signals.saveData === true || /^(slow-2g|2g|3g)$/.test(signals.effectiveType ?? "") ||
+    (signals.deviceMemory !== undefined && signals.deviceMemory > 0 && signals.deviceMemory <= 2) ||
+    (signals.hardwareConcurrency !== undefined && signals.hardwareConcurrency > 0 && signals.hardwareConcurrency <= 2);
+  const capable = !constrained && signals.canHover === true && signals.isCoarsePointer === false;
+  const desktop = capable && tier === "desktop";
+  const decorative = capable && tier !== "mobile";
+  return {
+    tier, canHover: signals.canHover === true, isCoarsePointer: signals.isCoarsePointer === true,
+    prefersSmoothScroll: desktop, allowParallax: decorative, allowPinning: desktop,
+    allowHorizontalScrollStory: desktop, allowContinuousDecoration: decorative,
+  };
 }
 
+export const defaultCapability = computeDeviceCapability({});
+
+type NetworkInformation = EventTarget & { saveData?: boolean; effectiveType?: string };
+type NavigatorSignals = Navigator & { deviceMemory?: number; connection?: NetworkInformation };
+
 export function getDeviceCapability(): DeviceCapability {
-  const isMobileWidth = mq("(max-width: 767px)");
-  const isTabletWidth = mq("(min-width: 768px) and (max-width: 1023px)");
-  const canHover = mq("(hover: hover) and (pointer: fine)");
-  const isCoarsePointer = mq("(pointer: coarse)");
-  const prefersReduced = mq("(prefers-reduced-motion: reduce)");
-
-  const tier: MotionTier = isMobileWidth
-    ? "mobile"
-    : isTabletWidth
-      ? "tablet"
-      : "desktop";
-
-  // Prefer native scroll on touch / coarse pointers — never fight the browser.
-  const prefersSmoothScroll =
-    !prefersReduced &&
-    canHover &&
-    !isCoarsePointer &&
-    tier === "desktop";
-
-  if (prefersReduced || tier === "mobile") {
-    return {
-      tier,
-      prefersSmoothScroll: false,
-      canHover,
-      isCoarsePointer,
-      allowParallax: false,
-      allowPinning: false,
-      allowHorizontalScrollStory: false,
-      allowContinuousDecoration: false,
-    };
-  }
-
-  if (tier === "tablet") {
-    return {
-      tier,
-      prefersSmoothScroll: false,
-      canHover,
-      isCoarsePointer,
-      allowParallax: true,
-      allowPinning: false,
-      allowHorizontalScrollStory: false,
-      allowContinuousDecoration: true,
-    };
-  }
-
-  return {
-    tier: "desktop",
-    prefersSmoothScroll,
-    canHover,
-    isCoarsePointer,
-    allowParallax: true,
-    allowPinning: true,
-    allowHorizontalScrollStory: true,
-    allowContinuousDecoration: true,
-  };
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return defaultCapability;
+  const nav = navigator as NavigatorSignals;
+  return computeDeviceCapability({
+    width: window.innerWidth,
+    canHover: window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+    isCoarsePointer: window.matchMedia("(pointer: coarse)").matches,
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    deviceMemory: nav.deviceMemory,
+    hardwareConcurrency: nav.hardwareConcurrency,
+    saveData: nav.connection?.saveData,
+    effectiveType: nav.connection?.effectiveType,
+  });
 }
