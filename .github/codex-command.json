@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
-  "number": 87,
+  "action": "EXECUTE",
+  "number": 80,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-87-fix-f7df3b48-stale-acquisition"
+  "request_id": "issue-80-execute-bounded-public-media-1"
 }
