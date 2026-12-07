@@ -6,7 +6,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import type { WeddingPackage } from "@/lib/api";
 import { useBookingLocale } from "@/components/book-now/useBookingLocale";
-import { useSmoothScroll } from "@/components/motion/SmoothScrollProvider";
 import { WEDDING_COPY } from "./content/weddingCopy";
 import { pickLocale } from "./content/locale";
 import { WeddingPlanner } from "./WeddingPlanner";
@@ -27,7 +26,6 @@ export function WeddingBookingModal({
   const locale = useBookingLocale();
   const prefersReduced = useReducedMotion();
   const titleId = useId();
-  const { lenis } = useSmoothScroll();
   const scrollRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -43,18 +41,6 @@ export function WeddingBookingModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    // Lenis steals wheel events — pause it while the modal owns scroll.
-    lenis?.stop();
-    return () => {
-      document.body.style.overflow = prev;
-      lenis?.start();
-    };
-  }, [open, lenis]);
 
   useEffect(() => {
     if (!open) return;

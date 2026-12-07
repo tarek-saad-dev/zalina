@@ -15,6 +15,8 @@ import { WeddingUpgrades } from "./WeddingUpgrades";
 import { WeddingFinalCTA } from "./WeddingFinalCTA";
 import type { WeddingBookingModalProps } from "./WeddingBookingModal";
 import { modalLoadReducer } from "./modal-load-state";
+import { useSmoothScroll } from "@/components/motion/SmoothScrollProvider";
+import { useBookingScrollLock } from "./useBookingScrollLock";
 
 interface WeddingsPageClientProps {
   packages: WeddingPackage[];
@@ -24,6 +26,7 @@ interface WeddingsPageClientProps {
 
 export function WeddingsPageClient({ packages, bookingsEnabled = true, mockMode = false }: WeddingsPageClientProps) {
   const locale = useBookingLocale();
+  const { lenis } = useSmoothScroll();
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(
     null
   );
@@ -33,6 +36,7 @@ export function WeddingsPageClient({ packages, bookingsEnabled = true, mockMode 
   const opener = useRef<HTMLElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const loadingDialogRef = useRef<HTMLDivElement>(null);
+  useBookingScrollLock(bookingOpen && bookingsEnabled, lenis);
 
   useEffect(() => {
     if (load.status !== "loading") return;
@@ -117,7 +121,7 @@ export function WeddingsPageClient({ packages, bookingsEnabled = true, mockMode 
       <WeddingFinalCTA />
 
       {bookingOpen && bookingsEnabled && load.status !== "ready" && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-6">
+        <div className="fixed inset-0 z-[10000] flex touch-none overscroll-contain items-center justify-center bg-black/80 p-6">
           <div ref={loadingDialogRef} role="dialog" aria-modal="true" aria-labelledby="wedding-loading-title" className="w-full max-w-md rounded-xl border border-[#D4AF37]/30 bg-[#0c0a07] p-6 text-[#F8F2E7]">
             <h2 id="wedding-loading-title" className="text-xl">{locale === "ar" ? "حجز حفل الزفاف" : "Wedding booking"}</h2>
             <p role={load.status === "error" ? "alert" : "status"} className="my-4">

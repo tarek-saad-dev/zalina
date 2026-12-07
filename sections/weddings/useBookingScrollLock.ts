@@ -1,0 +1,18 @@
+import { useEffect } from "react";
+import type Lenis from "lenis";
+
+/** Own the page scroll lock for the entire booking-open interval. */
+export function useBookingScrollLock(open: boolean, lenis: Lenis | null) {
+  useEffect(() => {
+    if (!open) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = overflow; };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !lenis || lenis.isStopped) return;
+    lenis.stop();
+    return () => { lenis.start(); };
+  }, [open, lenis]);
+}
