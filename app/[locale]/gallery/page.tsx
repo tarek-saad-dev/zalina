@@ -8,7 +8,7 @@ import {
   localeFromParams,
 } from "@/lib/i18n/metadata";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 type Props = {
   params: { locale: string };
@@ -25,6 +25,7 @@ export default async function GalleryPage({ params }: Props) {
 
   return (
     <HeroRevealGate>
+      {catalog.degraded && <p role="status" className="px-6 pt-8 text-center">{locale === "ar" ? "بعض الصور غير متاحة مؤقتاً. يرجى تحديث الصفحة للمحاولة مجدداً." : "Some images are temporarily unavailable. Please refresh to try again."}</p>}
       <GalleryPageContent
         items={catalog.items}
         availableFilters={catalog.availableFilters}

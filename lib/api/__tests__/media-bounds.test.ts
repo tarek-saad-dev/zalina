@@ -49,12 +49,12 @@ describe("bounded public media reads", () => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
-  it("retains public revalidation and retries a failed read only on a later call", async () => {
+  it("uses no-store and retries a failed read only on a later call", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("offline")).mockImplementation(async () => response());
     await expect(listMediaForModel("zone", "uuid-123", "ar")).resolves.toEqual([]);
     await expect(listMediaForModel("zone", "uuid-123", "ar")).resolves.toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch.mock.calls[0][1]).toMatchObject({ next: { revalidate: 60 } });
+    expect(fetch.mock.calls[0][1]).toMatchObject({ cache: "no-store" });
     expect(new Headers(fetch.mock.calls[0][1]?.headers).get("Accept-Language")).toBe("ar");
   });
 
@@ -63,7 +63,7 @@ describe("bounded public media reads", () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true, status: 200, headers: new Headers(), json: async () => ({ success: true, data: malformed }),
     } as Response).mockImplementation(async () => response());
-    await expect(listMediaForModel("zone", 42)).rejects.toThrow("normalization failed");
+    await expect(listMediaForModel("zone", 42)).resolves.toEqual([]);
     await expect(listMediaForModel("zone", 42)).resolves.toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -73,12 +73,12 @@ describe("bounded public media reads", () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(resolve => pending.push(resolve)));
     const requests = Array.from({ length: 12 }, (_, id) => listMediaForModel("zone", id));
     expect(listMediaForModel("zone", 0)).toBe(requests[0]);
-    await expect(listMediaForModel("zone", 99)).resolves.toEqual([]);
+    const queued = listMediaForModel("zone", 99);
     expect(fetch).toHaveBeenCalledTimes(12);
-    pending.forEach(resolve => resolve(response()));
+    pending.splice(0).forEach(resolve => resolve(response()));
     await Promise.all(requests);
-    fetch.mockResolvedValue(response());
-    await listMediaForModel("zone", 99);
+    pending.splice(0).forEach(resolve => resolve(response()));
+    await queued;
     expect(fetch).toHaveBeenCalledTimes(13);
   });
 });

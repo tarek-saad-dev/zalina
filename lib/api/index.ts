@@ -14,7 +14,7 @@ export {
   assertCmsMediaOwner,
 } from "./catalog";
 
-export { clearMediaRequestCache, UnsupportedMediaOwnerError } from "./media";
+export { clearMediaRequestCache, UnsupportedMediaOwnerError, listMediaForModelResult } from "./media";
 
 export { getDayUseProducts, getDayUseSettings } from "./day-use";
 export { getBookableTicketAddOns } from "./ticket-add-ons";

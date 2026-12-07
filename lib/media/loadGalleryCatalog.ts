@@ -14,7 +14,7 @@ import {
   getExperiences,
   getZones,
   listAccommodationTypes,
-  listMediaForModel,
+  listMediaForModelResult,
 } from "@/lib/api";
 import type { CmsMedia, CmsMediaOwner } from "@/lib/media";
 import {
@@ -28,7 +28,7 @@ const MAX_ENRICHMENT_REQUESTS = 12;
 
 export async function loadGalleryCatalog(
   locale: "en" | "ar" = "en"
-): Promise<GalleryCatalogResult> {
+): Promise<GalleryCatalogResult & { degraded: boolean }> {
   const [experiences, zones, accommodations] = await Promise.all([
     getExperiences(locale).catch(() => []),
     getZones(locale).catch(() => []),
@@ -41,29 +41,32 @@ export async function loadGalleryCatalog(
     accommodations,
   }).slice(0, MAX_ENRICHMENT_REQUESTS);
 
+  let degraded = false;
   const extraMediaByOwner: Record<string, CmsMedia[]> = {};
 
   if (needs.length > 0) {
     const settled = await Promise.allSettled(
       needs.map(async ({ owner, id }) => {
-        const media = await listMediaForModel(owner, id, locale);
-        return { owner, id, media };
+        const result = await listMediaForModelResult(owner, id, locale);
+        return { owner, id, result };
       })
     );
 
     for (const result of settled) {
-      if (result.status !== "fulfilled") continue;
-      const { owner, id, media } = result.value;
+      if (result.status !== "fulfilled") { degraded = true; continue; }
+      const { owner, id, result: read } = result.value;
+      if (read.status !== "ok") { degraded = true; continue; }
+      const media = read.media;
       if (media.length === 0) continue;
       extraMediaByOwner[`${owner as CmsMediaOwner}:${id}`] = media;
     }
   }
 
-  return buildGalleryCatalog({
+  return { ...buildGalleryCatalog({
     experiences,
     zones,
     accommodations,
     locale,
     extraMediaByOwner,
-  });
+  }), degraded };
 }

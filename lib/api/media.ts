@@ -23,70 +23,119 @@ export function assertCmsMediaOwner(modelType: string): CmsMediaOwner {
   return owner;
 }
 
-// The gallery currently starts at most 12 enrichments. Do not queue excess work.
+// A deadline covers admission and execution. Active slots are retained until fetch
+// settles after abort, so even a misbehaving transport cannot exceed the limit.
 const MEDIA_READ_LIMIT = 12;
+const MEDIA_QUEUE_LIMIT = 24;
 const MEDIA_READ_TIMEOUT_MS = 5_000;
+const DIAGNOSTIC_INTERVAL_MS = 60_000;
 
-/** In-flight dedupe only; successful and failed results are never retained here. */
-const inflight = new Map<string, Promise<CmsMedia[]>>();
+type MediaReadResult =
+  | { status: "ok"; media: CmsMedia[] }
+  | { status: "overload" | "timeout" | "error"; media: CmsMedia[] };
+type Entry = {
+  key: string;
+  run: () => void;
+  expire: () => void;
+};
+const inflight = new Map<string, Promise<MediaReadResult>>();
+const compatibility = new Map<string, Promise<CmsMedia[]>>();
+const queue: Entry[] = [];
+let active = 0;
+let lastDiagnostic = -Infinity;
 
-/**
- * GET /api/v1/media/{model_type}/{model_id}
- * Only accommodation | bubble | zone | experience (and plural aliases).
- * Add-on is intentionally rejected — use nested catalog media instead.
- */
-export function listMediaForModel(
+function diagnostic(status: string) {
+  const now = Date.now();
+  if (now - lastDiagnostic >= DIAGNOSTIC_INTERVAL_MS) {
+    lastDiagnostic = now;
+    console.warn(`[media] public read ${status}`);
+  }
+}
+
+function drain() {
+  while (active < MEDIA_READ_LIMIT && queue.length) queue.shift()!.run();
+}
+
+/** Strict result path: empty success is distinct from admission and transport failure. */
+export function listMediaForModelResult(
   modelType: CmsMediaOwner | string,
   modelId: number | string,
   locale?: string
-): Promise<CmsMedia[]> {
+): Promise<MediaReadResult> {
   const owner = assertCmsMediaOwner(String(modelType));
   const id = String(modelId);
   const apiLocale = resolveApiLocale(locale);
-  const cacheKey = JSON.stringify([owner, id, apiLocale]);
-
-  const existing = inflight.get(cacheKey);
+  const key = JSON.stringify([owner, id, apiLocale]);
+  const existing = inflight.get(key);
   if (existing) return existing;
-
-  if (inflight.size >= MEDIA_READ_LIMIT) {
-    console.warn("[media] public read skipped: capacity");
-    return Promise.resolve([]);
+  if (active >= MEDIA_READ_LIMIT && queue.length >= MEDIA_QUEUE_LIMIT) {
+    diagnostic("overload");
+    return Promise.resolve({ status: "overload", media: [] });
   }
 
+  const deadline = Date.now() + MEDIA_READ_TIMEOUT_MS;
   const controller = new AbortController();
+  let started = false;
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, MEDIA_READ_TIMEOUT_MS);
-
-  // An explicit signal opts out of Next's request memoization. Keep its existing
-  // 60-second data-cache policy; this map shares concurrent identical reads.
-  const promise = apiFetch<RawApiMedia[]>(`/media/${owner}/${id}`, {
-    locale: apiLocale,
-    next: { revalidate: 60 },
-    signal: controller.signal,
-  }).catch(() => {
-    console.warn(timedOut ? "[media] public read timed out" : "[media] public read failed");
-    return [] as RawApiMedia[];
-  }).then((raw) => normalizeRawMediaArray(raw)).then(
-    (value) => {
-      clearTimeout(timer);
-      if (inflight.get(cacheKey) === promise) inflight.delete(cacheKey);
-      return value;
+  let resolve!: (value: MediaReadResult) => void;
+  const promise = new Promise<MediaReadResult>((done) => { resolve = done; });
+  const finish = (result: MediaReadResult) => {
+    clearTimeout(timer);
+    if (inflight.get(key) === promise) inflight.delete(key);
+    if (result.status !== "ok") diagnostic(result.status);
+    resolve(result);
+  };
+  const entry: Entry = {
+    key,
+    expire: () => {
+      timedOut = true;
+      if (started) controller.abort();
+      else {
+        const index = queue.indexOf(entry);
+        if (index !== -1) queue.splice(index, 1);
+        finish({ status: "timeout", media: [] });
+      }
     },
-    (error: unknown) => {
-      clearTimeout(timer);
-      if (inflight.get(cacheKey) === promise) inflight.delete(cacheKey);
-      throw error;
-    }
-  );
-  inflight.set(cacheKey, promise);
-
+    run: () => {
+      if (Date.now() >= deadline) { entry.expire(); return; }
+      started = true;
+      active++;
+      // Explicit no-store avoids Next 14's signal-stripping stale revalidation.
+      void apiFetch<RawApiMedia[]>(`/media/${owner}/${id}`, {
+        locale: apiLocale, cache: "no-store", signal: controller.signal,
+      }).then((raw): MediaReadResult => ({ status: "ok", media: normalizeRawMediaArray(raw) }))
+        .catch((): MediaReadResult => ({ status: timedOut ? "timeout" : "error", media: [] }))
+        .then((result) => {
+          active--;
+          finish(timedOut ? { status: "timeout", media: [] } : result);
+          drain();
+        });
+    },
+  };
+  const timer = setTimeout(entry.expire, MEDIA_READ_TIMEOUT_MS);
+  inflight.set(key, promise);
+  if (active < MEDIA_READ_LIMIT && queue.length === 0) entry.run();
+  else queue.push(entry);
   return promise;
 }
 
-/** Test helper — clears in-flight media request cache. */
+/** Compatibility path for callers that historically treat failures as empty. */
+export function listMediaForModel(
+  modelType: CmsMediaOwner | string, modelId: number | string, locale?: string
+): Promise<CmsMedia[]> {
+  const owner = assertCmsMediaOwner(String(modelType));
+  const key = JSON.stringify([owner, String(modelId), resolveApiLocale(locale)]);
+  const existing = compatibility.get(key);
+  if (existing) return existing;
+  const promise = listMediaForModelResult(owner, modelId, locale).then(result => result.media)
+    .finally(() => { if (compatibility.get(key) === promise) compatibility.delete(key); });
+  compatibility.set(key, promise);
+  return promise;
+}
+
+/** Test helper; active work is allowed to settle normally. */
 export function clearMediaRequestCache(): void {
-  inflight.clear();
+  for (const entry of [...queue]) entry.expire();
+  compatibility.clear();
+  lastDiagnostic = -Infinity;
 }
