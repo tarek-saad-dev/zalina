@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SmoothScrollProvider, useSmoothScroll } from "@/components/motion/SmoothScrollProvider";
@@ -85,6 +85,41 @@ describe("booking scroll lock with provider lifecycle", () => {
     expect(second.start).toHaveBeenCalledTimes(1);
     expect(classes.has("lenis-smooth")).toBe(true);
     act(() => root.unmount());
+  });
+
+  it("does not acquire a lock through context captured before replacement", () => {
+    const { body, classes } = setup();
+    let captured!: ReturnType<typeof useSmoothScroll>;
+    function Capture() {
+      const context = useSmoothScroll();
+      if (context.lenis) captured = context;
+      return null;
+    }
+    function Replace() {
+      useEffect(() => { env.change(); }, []);
+      return null;
+    }
+    function StaleProbe() {
+      useBookingScrollLock(true, captured.lenis, captured.isLiveInstance);
+      return null;
+    }
+    let root!: ReactTestRenderer;
+    act(() => { root = create(React.createElement(SmoothScrollProvider, null, React.createElement(Capture))); });
+    const first = env.instances[0];
+    act(() => {
+      root.update(React.createElement(SmoothScrollProvider, null,
+        React.createElement(Replace), React.createElement(StaleProbe)));
+    });
+    expect(first.destroyed).toBe(true);
+    expect(env.instances).toHaveLength(2);
+    expect(first.stop).not.toHaveBeenCalled();
+    expect(first.start).not.toHaveBeenCalled();
+    expect(classes.has("lenis-smooth")).toBe(true);
+    expect(classes.has("lenis-stopped")).toBe(false);
+    expect(body.style.overflow).toBe("hidden");
+    act(() => root.unmount());
+    expect(first.start).not.toHaveBeenCalled();
+    expect(body.style.overflow).toBe("scroll");
   });
 
   it("handles native fallback and a later arriving instance", () => {

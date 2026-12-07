@@ -11,7 +11,7 @@ export function useBookingScrollLock(open: boolean, lenis: Lenis | null, isLiveI
   }, [open]);
 
   useEffect(() => {
-    if (!open || !lenis || lenis.isStopped) return;
+    if (!open || !lenis || !isLiveInstance(lenis) || lenis.isStopped) return;
     lenis.stop();
     return () => { if (isLiveInstance(lenis)) lenis.start(); };
   }, [open, lenis, isLiveInstance]);
