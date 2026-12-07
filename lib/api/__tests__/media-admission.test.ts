@@ -36,4 +36,26 @@ describe('public media admission', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('retains timed-out transport slots until settlement and bounds overload wrappers', async () => {
+    vi.useFakeTimers();
+    process.env.NEXT_PUBLIC_API_BASE_URL = 'https://api.example.test';
+    const pending: Array<(r: Response) => void> = [];
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(resolve => pending.push(resolve)));
+    const active = Array.from({ length: 12 }, (_, id) => listMediaForModelResult('zone', id));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await Promise.all(active)).every(result => result.status === 'timeout')).toBe(true);
+    const queued = Array.from({ length: 24 }, (_, id) => listMediaForModelResult('zone', id + 12));
+    const { listMediaForModel } = await import('../media');
+    const overload = Array.from({ length: 100 }, (_, id) => listMediaForModel('zone', id + 100));
+    expect((await Promise.all(overload)).every(result => result.length === 0)).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(12);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await Promise.all(queued)).every(result => result.status === 'timeout')).toBe(true);
+    pending.splice(0).forEach(resolve => resolve(new Response(JSON.stringify({success:true,data:[]}))));
+    await vi.advanceTimersByTimeAsync(0);
+    fetch.mockResolvedValue(new Response(JSON.stringify({success:true,data:[]})));
+    await expect(listMediaForModelResult('zone', 0)).resolves.toMatchObject({status: 'ok'});
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
 });

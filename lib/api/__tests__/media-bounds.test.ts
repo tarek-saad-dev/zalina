@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearMediaRequestCache, listMediaForModel } from "../media";
+import { clearMediaRequestCache, listMediaForModel, listMediaForModelResult } from "../media";
 
 const response = () => new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
 
@@ -58,14 +58,38 @@ describe("bounded public media reads", () => {
     expect(new Headers(fetch.mock.calls[0][1]?.headers).get("Accept-Language")).toBe("ar");
   });
 
-  it("releases a key if normalization rejects", async () => {
-    const malformed = { length: 1, forEach: () => { throw new Error("normalization failed"); } };
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: true, status: 200, headers: new Headers(), json: async () => ({ success: true, data: malformed }),
-    } as Response).mockImplementation(async () => response());
-    await expect(listMediaForModel("zone", 42)).resolves.toEqual([]);
-    await expect(listMediaForModel("zone", 42)).resolves.toEqual([]);
-    expect(fetch).toHaveBeenCalledTimes(2);
+  it("rejects normalization exceptions for compatibility and returns strict error", async () => {
+    const bad: unknown[] = [{}];
+    bad.forEach = () => { throw new Error("normalization failed"); };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, headers: new Headers(), json: async () => ({ success: true, data: bad }) } as Response);
+    const strict = listMediaForModelResult("zone", 42);
+    const compat = listMediaForModel("zone", 42);
+    const rejection = expect(compat).rejects.toThrow("normalization failed");
+    await expect(strict).resolves.toMatchObject({ status: "error" });
+    await rejection;
+  });
+
+  it.each([undefined, null, {}])("rejects malformed data %s on strict path", async (data) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, headers: new Headers(), json: async () => ({ success: true, data }) } as Response);
+    await expect(listMediaForModelResult("zone", 42)).resolves.toMatchObject({ status: "error" });
+  });
+
+  it.each(["headers", "body"])("settles deadline with abort-ignoring %s while retaining the slot and key", async (stage) => {
+    let release!: (value: any) => void;
+    const stalled = new Promise<any>(resolve => { release = resolve; });
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => stage === "headers" ? stalled : Promise.resolve({ ok: true, status: 200, headers: new Headers(), json: () => stalled } as Response));
+    const first = listMediaForModelResult("zone", 1);
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(first).resolves.toMatchObject({ status: "timeout" });
+    expect(listMediaForModelResult("zone", 1)).toBe(first);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    release(stage === "headers" ? response() : { success: true, data: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    fetch.mockResolvedValue(response());
+    const next = listMediaForModelResult("zone", 1);
+    expect(next).not.toBe(first);
+    await expect(next).resolves.toMatchObject({ status: "ok" });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("bounds distinct requests without blocking duplicates and recovers after settlement", async () => {

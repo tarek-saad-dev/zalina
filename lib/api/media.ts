@@ -32,7 +32,7 @@ const DIAGNOSTIC_INTERVAL_MS = 60_000;
 
 type MediaReadResult =
   | { status: "ok"; media: CmsMedia[] }
-  | { status: "overload" | "timeout" | "error"; media: CmsMedia[] };
+  | { status: "overload" | "timeout" | "error"; media: CmsMedia[]; normalizationError?: unknown };
 type Entry = {
   key: string;
   run: () => void;
@@ -76,24 +76,28 @@ export function listMediaForModelResult(
   const deadline = Date.now() + MEDIA_READ_TIMEOUT_MS;
   const controller = new AbortController();
   let started = false;
-  let timedOut = false;
+  let settled = false;
   let resolve!: (value: MediaReadResult) => void;
   const promise = new Promise<MediaReadResult>((done) => { resolve = done; });
   const finish = (result: MediaReadResult) => {
     clearTimeout(timer);
-    if (inflight.get(key) === promise) inflight.delete(key);
+    if (settled) return;
+    settled = true;
     if (result.status !== "ok") diagnostic(result.status);
     resolve(result);
   };
   const entry: Entry = {
     key,
     expire: () => {
-      timedOut = true;
-      if (started) controller.abort();
+      if (started) {
+        finish({ status: "timeout", media: [] });
+        controller.abort();
+      }
       else {
         const index = queue.indexOf(entry);
         if (index !== -1) queue.splice(index, 1);
         finish({ status: "timeout", media: [] });
+        if (inflight.get(key) === promise) inflight.delete(key);
       }
     },
     run: () => {
@@ -103,11 +107,18 @@ export function listMediaForModelResult(
       // Explicit no-store avoids Next 14's signal-stripping stale revalidation.
       void apiFetch<RawApiMedia[]>(`/media/${owner}/${id}`, {
         locale: apiLocale, cache: "no-store", signal: controller.signal,
-      }).then((raw): MediaReadResult => ({ status: "ok", media: normalizeRawMediaArray(raw) }))
-        .catch((): MediaReadResult => ({ status: timedOut ? "timeout" : "error", media: [] }))
+      }).then((raw): MediaReadResult => {
+        if (!Array.isArray(raw)) return { status: "error", media: [] };
+        try {
+          return { status: "ok", media: normalizeRawMediaArray(raw) };
+        } catch (normalizationError) {
+          return { status: "error", media: [], normalizationError };
+        }
+      }).catch((): MediaReadResult => ({ status: "error", media: [] }))
         .then((result) => {
+          finish(result);
           active--;
-          finish(timedOut ? { status: "timeout", media: [] } : result);
+          if (inflight.get(key) === promise) inflight.delete(key);
           drain();
         });
     },
@@ -127,9 +138,13 @@ export function listMediaForModel(
   const key = JSON.stringify([owner, String(modelId), resolveApiLocale(locale)]);
   const existing = compatibility.get(key);
   if (existing) return existing;
-  const promise = listMediaForModelResult(owner, modelId, locale).then(result => result.media)
+  const strict = listMediaForModelResult(owner, modelId, locale);
+  const promise = strict.then(result => {
+    if (result.status === "error" && "normalizationError" in result) throw result.normalizationError;
+    return result.media;
+  })
     .finally(() => { if (compatibility.get(key) === promise) compatibility.delete(key); });
-  compatibility.set(key, promise);
+  if (inflight.get(key) === strict) compatibility.set(key, promise);
   return promise;
 }
 
