@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
-  "number": 88,
+  "action": "EXECUTE",
+  "number": 81,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-88-fix-3bdbe9ac-deadline-contract"
+  "request_id": "issue-81-execute-policy-gated-booking-reads-1"
 }
