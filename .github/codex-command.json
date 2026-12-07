@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 87,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-87-fix-82d78ade-scroll-lock"
+  "request_id": "pr-87-review-674a1f4e"
 }
