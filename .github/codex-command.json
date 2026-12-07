@@ -1,6 +1,6 @@
 {
-  "action": "EXECUTE",
-  "number": 80,
+  "action": "REVIEW",
+  "number": 88,
   "requested_by": "tarek-saad-dev",
-  "request_id": "issue-80-execute-bounded-public-media-1"
+  "request_id": "pr-88-review-8e70ca2b"
 }
