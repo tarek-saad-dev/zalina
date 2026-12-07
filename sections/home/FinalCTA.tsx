@@ -29,7 +29,7 @@ export function FinalCTA() {
         <div className="max-w-4xl mx-auto text-center">
           {/* Top Ornament */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
@@ -66,7 +66,7 @@ export function FinalCTA() {
 
           {/* Eyebrow */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
@@ -78,7 +78,7 @@ export function FinalCTA() {
 
           {/* Main Heading */}
           <motion.h2
-            initial={{ opacity: 0, y: 30 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, delay: 0.3 }}
@@ -92,7 +92,7 @@ export function FinalCTA() {
 
           {/* Divider */}
           <motion.div
-            initial={{ scaleX: 0 }}
+            initial={false}
             whileInView={{ scaleX: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.5 }}
@@ -102,7 +102,7 @@ export function FinalCTA() {
 
           {/* Tagline */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.6 }}
@@ -114,7 +114,7 @@ export function FinalCTA() {
 
           {/* CTA Buttons */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.7 }}
@@ -131,7 +131,7 @@ export function FinalCTA() {
 
           {/* Bottom Ornament */}
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={false}
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.9 }}

@@ -80,7 +80,7 @@ export function WeddingShowcase() {
         <div className="max-w-2xl py-20">
           {/* Decorative Ornament - Romantic Wedding Symbol */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
+            initial={false}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
@@ -115,7 +115,7 @@ export function WeddingShowcase() {
 
           {/* Eyebrow */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
@@ -126,7 +126,7 @@ export function WeddingShowcase() {
 
           {/* Main Heading - Emotional & Timeless */}
           <motion.h2
-            initial={{ opacity: 0, y: 30 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, delay: 0.3 }}
@@ -140,7 +140,7 @@ export function WeddingShowcase() {
 
           {/* Divider */}
           <motion.div
-            initial={{ scaleX: 0 }}
+            initial={false}
             whileInView={{ scaleX: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 1, delay: 0.5 }}
@@ -150,7 +150,7 @@ export function WeddingShowcase() {
 
           {/* Description - Luxury Wedding Experience */}
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.6 }}
@@ -162,7 +162,7 @@ export function WeddingShowcase() {
 
           {/* Premium Wedding Features */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.7 }}
@@ -188,7 +188,7 @@ export function WeddingShowcase() {
 
           {/* CTA Buttons */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.8 }}

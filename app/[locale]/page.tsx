@@ -35,7 +35,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: { locale: string };
-  searchParams?: { nojs?: string };
+  searchParams?: { [key: string]: string | string[] | undefined };
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -92,12 +92,19 @@ async function Gallery({ locale }: { locale: string }) {
 export default function Home({ params, searchParams }: Props) {
   const { locale } = params;
   const nojs = searchParams?.nojs === "1";
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams ?? {})) {
+    if (key === "nojs" || value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) query.append(key, item);
+  }
+  query.set("nojs", "1");
+  const fallbackUrl = `/${locale}?${query.toString()}`;
   setRequestLocale(locale);
   return (
     <main className="lux-page min-h-screen">
       {/* Streaming Suspense replacement needs JavaScript. Render without boundaries on
           the fallback request so its HTML contains the completed server content. */}
-      {!nojs && <noscript><meta httpEquiv="refresh" content={`0;url=/${locale}?nojs=1`} /><a href={`/${locale}?nojs=1`}>{locale === "ar" ? "عرض الصفحة بدون جافاسكريبت" : "View this page without JavaScript"}</a></noscript>}
+      {!nojs && <noscript><meta httpEquiv="refresh" content={`0;url=${fallbackUrl}`} /><a href={fallbackUrl}>{locale === "ar" ? "عرض الصفحة بدون جافاسكريبت" : "View this page without JavaScript"}</a></noscript>}
       <LuxuryHero eventSlot={nojs ? <EventSlot locale={locale} /> : <Suspense fallback={null}><EventSlot locale={locale} /></Suspense>} />
       <HeritageStory />
       {nojs ? <Moments locale={locale} /> : <Suspense fallback={<SectionStatus locale={locale} pending />}><Moments locale={locale} /></Suspense>}
