@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
+  "action": "FIX_FINDINGS",
   "number": 86,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-86-review-5cb27cd4"
+  "request_id": "pr-86-fix-5cb27cd4-lifecycle-1"
 }
