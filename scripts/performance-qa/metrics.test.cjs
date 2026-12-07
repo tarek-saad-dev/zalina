@@ -12,3 +12,10 @@ test('comparison rejects missing metrics, scenarios and browser mismatch', () =>
   assert.equal(compare(report, {...report, browserVersion:'2'}).passed, false);
   assert.equal(compare(report, {...report, results:[{scenario:'a'}]}).passed, false);
 });
+test('baseline acceptance failures do not prevent comparison, candidate failures do', () => {
+  const results = ['en','ar'].flatMap(l => ['card','banner'].flatMap(k => ['default','slow4','slow6'].map(p => ({scenario:`${l}-${k}-${p}`,fcp:1,lcp:2,cls:0,transferredBytes:3}))));
+  const report = {passed:true,browserVersion:'1',window:'same',cache:'same',results,failures:[]};
+  assert.equal(compare({...report,passed:false,failures:[{scenario:'en-card-default',error:'late'}]}, report).passed, true);
+  assert.equal(compare(report, {...report,passed:false,failures:[{scenario:'en-no-js',error:'bad'}]}).passed, false);
+  assert.equal(compare(report, {...report,results:[...results,results[0]]}).passed, false);
+});

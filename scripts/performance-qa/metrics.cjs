@@ -11,7 +11,7 @@ function cls(shifts) {
 const metrics = ['fcp', 'lcp', 'cls', 'transferredBytes'];
 function compare(base, candidate) {
   const errors = [], comparisons = [];
-  if (!base.passed || !candidate.passed || !base.browserVersion || base.browserVersion !== candidate.browserVersion || !base.window || base.window !== candidate.window || !base.cache || base.cache !== candidate.cache) errors.push('Reports must pass and use the same recorded browser version');
+  if (!candidate.passed || !base.browserVersion || base.browserVersion !== candidate.browserVersion || !base.window || base.window !== candidate.window || !base.cache || base.cache !== candidate.cache) errors.push('Candidate must pass and reports must use the same recorded browser version');
   const index = report => {
     const map = new Map();
     for (const row of report.results || []) {

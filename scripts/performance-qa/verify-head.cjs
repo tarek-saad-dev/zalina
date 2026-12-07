@@ -1,5 +1,6 @@
 // Run in a disposable, trusted checkout after dependency installation.
 const { spawnSync } = require('node:child_process');
+const { run } = require('./process.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const expected = process.argv[2];
@@ -13,12 +14,14 @@ if (resolvedOut === root || resolvedOut.startsWith(root + path.sep)) throw Error
 const head = git('rev-parse', 'HEAD');
 if (head !== expected || git('status', '--porcelain', '--untracked-files=normal')) throw Error('Checkout must be clean and match the requested commit');
 const tree = git('rev-parse', 'HEAD^{tree}');
+async function main() {
 const results = {};
 for (const [name,args] of Object.entries({test:['test'],typecheck:['run','typecheck'],build:['run','build']})) {
-  const r = spawnSync('npm', args, {encoding:'utf8', maxBuffer:5*1024*1024, timeout:15*60*1000, killSignal:'SIGKILL'});
-  const log = ((r.stdout || '') + (r.stderr || '')).slice(-5*1024*1024) + (r.error ? `\n${r.error}\n` : '');
+  const r = await run('npm', args);
+  const log = r.output + (r.error ? `\n${r.error}\n` : '');
   fs.writeFileSync(path.join(out, `${name}.log`), log);
-  results[name] = {exitCode:r.status, signal:r.signal, error:r.error?.message || null};
+  results[name] = {exitCode:r.exitCode, signal:r.signal, error:r.error, timedOut:r.timedOut, interrupted:r.interrupted, overflow:r.overflow};
+  if (r.interrupted) break;
   if (name === 'test') {
     const files = log.match(/Test Files\s+(\d+) passed/);
     const tests = log.match(/Tests\s+(\d+) passed/);
@@ -27,6 +30,9 @@ for (const [name,args] of Object.entries({test:['test'],typecheck:['run','typech
   }
 }
 const unchanged = git('rev-parse', 'HEAD') === head && git('rev-parse', 'HEAD^{tree}') === tree && !git('status', '--porcelain', '--untracked-files=normal');
-const passed = unchanged && Object.values(results).every(r => r.exitCode === 0 && !r.signal && !r.error) && results.test.files > 0 && results.test.tests > 0;
+const passed = unchanged && Object.values(results).every(r => r.exitCode === 0 && !r.signal && !r.error && !r.timedOut && !r.interrupted && !r.overflow) && results.test.files > 0 && results.test.tests > 0;
 fs.writeFileSync(path.join(out,'verification.json'), JSON.stringify({environment:'checkout (operator must identify trusted workflow or sandbox)', node:process.version, platform:process.platform, dependencyInstall:'separate evidence required', head, tree, unchanged, results, passed}, null, 2)+'\n');
 process.exitCode = passed ? 0 : 1;
+
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

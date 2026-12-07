@@ -45,25 +45,37 @@ async function counts() { return (await (await fetch(fixture)).json()).data; }
         const deadline = Date.now()+15000;
         while (!(await counts()).announcementRequests && Date.now()<deadline) await new Promise(r=>setTimeout(r,100));
         assert.ok((await counts()).announcementRequests > 0, 'Fixture did not receive announcement request');
-        const hero = page.locator('main a[href*="/book-now"]').first();
-        await hero.waitFor({state:'visible',timeout:5000});
-        assert.equal((await counts()).announcementResponses,0,'Hero appeared only after delayed announcement resolved');
+        try {
+          const hero = page.locator('main > section:first-child .lux-hero-cta a[href*="/book-now"]');
+          await hero.waitFor({state:'visible',timeout:5000});
+          await page.waitForFunction(el => {
+            const rect = el.getBoundingClientRect();
+            if (!(rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth)) return false;
+            for (let node = el; node; node = node.parentElement) {
+              const style = getComputedStyle(node);
+              if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) <= 0) return false;
+            }
+            return true;
+          }, await hero.elementHandle(), {timeout:5000});
+          assert.equal((await counts()).announcementResponses,0,'Hero appeared only after delayed announcement resolved');
+        } catch (e) { report.failures.push({scenario,error:String(e.stack || e)}); }
         await navigation;
         await page.waitForTimeout(3000);
         const lab = await page.evaluate(() => ({fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,...window.__lab}));
         const row = {scenario,fcp:lab.fcp,lcp:lab.lcp,cls:cls(lab.shifts),transferredBytes:bytes,cacheResponses:cached};
         for (const key of ['fcp','lcp','cls','transferredBytes']) assert.ok(Number.isFinite(row[key]) && row[key]>=0,`Missing ${key}`);
+        report.results.push(row);
         const section = page.locator(`[data-event-announcement="${announcement}"]`);
         await section.waitFor({state:'visible',timeout:30000});
         const link = section.locator('a[href*="/events/fixture"]').last();
         await link.waitFor({state:'visible'}); await link.focus();
         assert.equal(await link.evaluate(el=>el===document.activeElement),true);
-        await link.click(); await page.waitForURL(/\/events\/fixture/);
-        const booking = page.locator('a[href*="event-packages"], a[href*="book-now"]').first();
-        await booking.click();
-        assert.match(page.url(), /event-packages|book-now/);
+        await link.click(); await page.waitForURL(url => url.origin === origin && url.pathname === `/${locale}/events/fixture`, {timeout:90000});
+        await page.getByRole('heading', {name:locale === 'ar' ? 'فعالية تجريبية' : 'Fixture event'}).first().waitFor({state:'visible',timeout:90000});
+        const booking = page.locator('#event-packages');
+        await booking.waitFor({state:'visible'});
+        await booking.locator('input, button').first().waitFor({state:'visible'});
         const status = await counts(); assert.equal(status.create,0); assert.equal(status.pay,0);
-        report.results.push(row);
       } catch (e) { report.failures.push({scenario,error:String(e.stack || e)}); }
       finally { if (context) await context.close(); }
     }
@@ -75,8 +87,9 @@ async function counts() { return (await (await fetch(fixture)).json()).data; }
         await context.route('**/*', route => { const r=route.request(), u=new URL(r.url()); return u.hostname==='127.0.0.1' && ['3000','4187'].includes(u.port) && ['GET','HEAD'].includes(r.method()) ? route.continue() : route.abort(); });
         const page = await context.newPage();
         await page.goto(`${origin}/${locale}?qa=preserved`,{waitUntil:'load',timeout:90000});
-        const link = page.locator('main a[href*="/book-now"]').first(); await link.click();
-        assert.match(page.url(), /\/book-now/); assert.equal(new URL(page.url()).searchParams.get('qa'),'preserved');
+        assert.equal(new URL(page.url()).searchParams.get('qa'),'preserved');
+        const link = page.locator('main > section:first-child .lux-hero-cta a[href*="/book-now"]'); await link.click();
+        assert.match(new URL(page.url()).pathname, /\/book-now\/?$/);
         const status = await counts(); assert.equal(status.create,0); assert.equal(status.pay,0);
       } catch(e) { report.failures.push({scenario,error:String(e.stack || e)}); }
       finally { await context.close(); }
