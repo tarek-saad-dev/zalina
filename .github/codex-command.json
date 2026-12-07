@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
-  "number": 75,
+  "action": "EXECUTE",
+  "number": 78,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-75-review-66d28f4"
+  "request_id": "issue-78-execute-ci-performance-prerequisite-1"
 }
