@@ -5,6 +5,8 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
+  useCallback,
   useState,
 } from "react";
 import Lenis from "lenis";
@@ -15,11 +17,13 @@ import { subscribeReducedMotion } from "@/lib/motion/reducedMotion";
 type SmoothScrollContextValue = {
   lenis: Lenis | null;
   enabled: boolean;
+  isLiveInstance: (candidate: Lenis) => boolean;
 };
 
 const SmoothScrollContext = createContext<SmoothScrollContextValue>({
   lenis: null,
   enabled: false,
+  isLiveInstance: () => false,
 });
 
 export function useSmoothScroll() {
@@ -38,6 +42,8 @@ export function SmoothScrollProvider({
 }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
   const [enabled, setEnabled] = useState(false);
+  const liveInstance = useRef<Lenis | null>(null);
+  const isLiveInstance = useCallback((candidate: Lenis) => liveInstance.current === candidate, []);
 
   useEffect(() => {
     registerGSAP();
@@ -54,6 +60,9 @@ export function SmoothScrollProvider({
         tickerCb = null;
       }
       if (instance) {
+        // Keep this invalidation synchronous and before destroy in P2 teardown too.
+        // Integration with P2 must test replacement and consumer cleanup together.
+        liveInstance.current = null;
         instance.destroy();
         instance = null;
       }
@@ -80,6 +89,7 @@ export function SmoothScrollProvider({
         touchMultiplier: 1.2,
       });
 
+      liveInstance.current = instance;
       instance.on("scroll", ScrollTrigger.update);
 
       tickerCb = (time: number) => {
@@ -135,8 +145,8 @@ export function SmoothScrollProvider({
   }, []);
 
   const value = useMemo(
-    () => ({ lenis, enabled }),
-    [lenis, enabled]
+    () => ({ lenis, enabled, isLiveInstance }),
+    [lenis, enabled, isLiveInstance]
   );
 
   return (
