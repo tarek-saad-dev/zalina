@@ -43,6 +43,8 @@ import {
   GALLERY_REASON_KEYS,
 } from "./gallery.data";
 
+import { galleryImageSizes, GALLERY_CTA_SIZES, GALLERY_LIGHTBOX_SIZES } from "./image-sizes";
+
 const sectionTitleStyle = { fontSize: "clamp(1.75rem, 4vw, 2.5rem)" };
 
 const gallerySpans = {
@@ -488,7 +490,7 @@ export function GalleryPageContent({
                         src={thumb}
                         alt={alt}
                         fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        sizes={galleryImageSizes(visibleItems.length, item.aspect)}
                         className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                         loading="lazy"
                       />
@@ -647,7 +649,7 @@ export function GalleryPageContent({
               src={ctaImage}
               alt={cmsCtaAlt}
               fill
-              sizes="100vw"
+              sizes={GALLERY_CTA_SIZES}
               className="object-cover"
               loading="lazy"
             />
@@ -765,9 +767,9 @@ export function GalleryPageContent({
                   src={selectedLightboxItem.media.url}
                   alt={galleryItemAlt(selectedLightboxItem, locale)}
                   fill
-                  sizes="90vw"
+                  sizes={GALLERY_LIGHTBOX_SIZES}
                   className="object-contain"
-                  priority
+                  loading="eager"
                 />
               </div>
               <div className="flex items-center justify-between gap-4 px-1 pt-4">

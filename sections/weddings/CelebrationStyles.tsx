@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { CELEBRATION_STYLES } from "./weddings.data";
+import { WEDDING_CARD_SIZES } from "./image-sizes";
 
 export function CelebrationStyles() {
   const prefersReduced = useReducedMotion();
@@ -63,7 +64,7 @@ export function CelebrationStyles() {
                   alt={style.title}
                   fill
                   className="object-cover transition-transform duration-700 group-hover:scale-105"
-                  sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
+                  sizes={WEDDING_CARD_SIZES}
                 />
                 <div
                   className="absolute inset-0 pointer-events-none"

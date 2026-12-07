@@ -20,7 +20,7 @@ type CmsImageBase = {
   preferThumbnail?: boolean;
   fallbackSrc?: string;
   className?: string;
-  /** Soft fade-in after load (default true). */
+  /** Apply an opacity transition without hiding the server-rendered image. */
   fadeIn?: boolean;
 };
 
@@ -78,12 +78,10 @@ export function CmsImage({
   const initial = asSafeUrl(src ?? resolvedFromMedia, fallbackSrc);
   const [currentSrc, setCurrentSrc] = useState(initial);
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setCurrentSrc(asSafeUrl(src ?? resolvedFromMedia, fallbackSrc));
     setFailed(false);
-    setLoaded(false);
   }, [src, resolvedFromMedia, fallbackSrc]);
 
   const resolvedAlt =
@@ -102,24 +100,11 @@ export function CmsImage({
     }
     if (currentSrc !== fallbackSrc) {
       setCurrentSrc(fallbackSrc);
-      setLoaded(false);
     }
   };
 
-  const handleLoadingComplete: NonNullable<ImageProps["onLoadingComplete"]> = (
-    img
-  ) => {
-    setLoaded(true);
-    onLoadingComplete?.(img);
-  };
-
   const resolvedLoading = priority ? undefined : loading ?? "lazy";
-  const skipFade = Boolean(priority) || resolvedLoading === "eager";
-
-  const fadeClass =
-    fadeIn && !skipFade
-      ? `transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`
-      : undefined;
+  const fadeClass = fadeIn ? "transition-opacity duration-500" : undefined;
 
   const mergedClassName = [className, fadeClass].filter(Boolean).join(" ");
 
@@ -135,7 +120,7 @@ export function CmsImage({
         loading={resolvedLoading}
         className={mergedClassName}
         onError={onError}
-        onLoadingComplete={handleLoadingComplete}
+        onLoadingComplete={onLoadingComplete}
       />
     );
   }
@@ -152,7 +137,7 @@ export function CmsImage({
       loading={resolvedLoading}
       className={mergedClassName}
       onError={onError}
-      onLoadingComplete={handleLoadingComplete}
+      onLoadingComplete={onLoadingComplete}
     />
   );
 }
