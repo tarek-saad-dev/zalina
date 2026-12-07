@@ -1,0 +1,7 @@
+# Issue 80: bounded public media reads
+
+Public media reads share only concurrent requests with the same canonical owner, string ID and API locale. At most 12 distinct reads are admitted per process, matching the gallery's current maximum enrichment fan-out. Additional distinct reads return the existing empty-array fallback immediately; duplicate callers still share admitted work. No queue, retry or persistent application cache is added. A five-second deadline aborts the fetch, including response body consumption. Timeout, fetch failure and capacity are reported by category without request details. Normalization errors still reject and all settled entries are removed immediately.
+
+The existing Next 60-second revalidation setting remains. Passing an explicit abort signal opts out of Next request memoization, so the in-flight map provides concurrent deduplication for this path; the Next data cache and CMS publish/invalidation behavior are otherwise unchanged. The deadline depends on the fetch implementation honoring abort. Failure fallbacks are not stored by this map. IDs retain the existing number/string contract, including nonnumeric values.
+
+This isolated slice does not establish a production-build baseline, request reduction, TTFB improvement, or integrated freshness/invalidation proof. Those measurements, broader catalog and proxy policy, gallery scheduling, and independent exact-head review remain follow-up work for issue 80 and integrated QA.

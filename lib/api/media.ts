@@ -1,4 +1,4 @@
-import { apiFetchSafe } from "./client";
+import { apiFetch } from "./client";
 import { resolveApiLocale } from "./locale";
 import {
   CMS_MEDIA_OWNER_ALIASES,
@@ -23,7 +23,11 @@ export function assertCmsMediaOwner(modelType: string): CmsMediaOwner {
   return owner;
 }
 
-/** In-flight dedupe so catalog cards don't stampede GET /media. */
+// The gallery currently starts at most 12 enrichments. Do not queue excess work.
+const MEDIA_READ_LIMIT = 12;
+const MEDIA_READ_TIMEOUT_MS = 5_000;
+
+/** In-flight dedupe only; successful and failed results are never retained here. */
 const inflight = new Map<string, Promise<CmsMedia[]>>();
 
 /**
@@ -38,27 +42,46 @@ export function listMediaForModel(
 ): Promise<CmsMedia[]> {
   const owner = assertCmsMediaOwner(String(modelType));
   const id = String(modelId);
-  const cacheKey = `${owner}:${id}:${resolveApiLocale(locale)}`;
+  const apiLocale = resolveApiLocale(locale);
+  const cacheKey = JSON.stringify([owner, id, apiLocale]);
 
   const existing = inflight.get(cacheKey);
   if (existing) return existing;
 
-  const promise = apiFetchSafe<RawApiMedia[]>(
-    `/media/${owner}/${id}`,
-    [],
-    {
-      locale: resolveApiLocale(locale),
-      next: { revalidate: 60 },
-    }
-  ).then((raw) => normalizeRawMediaArray(raw));
+  if (inflight.size >= MEDIA_READ_LIMIT) {
+    console.warn("[media] public read skipped: capacity");
+    return Promise.resolve([]);
+  }
 
-  inflight.set(cacheKey, promise);
-  promise.finally(() => {
-    // Keep resolved promise briefly so concurrent callers still share it.
-    setTimeout(() => {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, MEDIA_READ_TIMEOUT_MS);
+
+  // An explicit signal opts out of Next's request memoization. Keep its existing
+  // 60-second data-cache policy; this map shares concurrent identical reads.
+  const promise = apiFetch<RawApiMedia[]>(`/media/${owner}/${id}`, {
+    locale: apiLocale,
+    next: { revalidate: 60 },
+    signal: controller.signal,
+  }).catch(() => {
+    console.warn(timedOut ? "[media] public read timed out" : "[media] public read failed");
+    return [] as RawApiMedia[];
+  }).then((raw) => normalizeRawMediaArray(raw)).then(
+    (value) => {
+      clearTimeout(timer);
       if (inflight.get(cacheKey) === promise) inflight.delete(cacheKey);
-    }, 0);
-  });
+      return value;
+    },
+    (error: unknown) => {
+      clearTimeout(timer);
+      if (inflight.get(cacheKey) === promise) inflight.delete(cacheKey);
+      throw error;
+    }
+  );
+  inflight.set(cacheKey, promise);
 
   return promise;
 }
