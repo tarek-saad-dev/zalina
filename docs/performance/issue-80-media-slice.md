@@ -1,0 +1,9 @@
+# Issue 80: bounded public media reads
+
+Public media reads share concurrent work by canonical owner, string ID and API locale. Each process permits 12 active transports and 24 FIFO queued keys; further distinct keys receive overload immediately. One five-second deadline covers queueing and execution. At expiry callers receive timeout and active fetches are aborted, but an active transport retains its slot and key until it actually settles, even if it ignores abort. Queued expirations are removed. A late result cannot replace the timeout. No retry or persistent application cache is added. Successful empty arrays are distinct from malformed envelopes and transport errors. Compatibility callers receive an empty array for transport failures and reject on normalization exceptions.
+
+Media fetches use `cache: "no-store"` with an abort signal, rather than Next's 60-second revalidation. This avoids hidden revalidation but removes persistent Next data caching for these reads; duplicate live keys share work. The upstream request-volume and freshness tradeoff has not been measured in a Next production runtime. An isolated patched-fetch fixture including a stalled body, repeated and concurrent requests remains a release gate; do not infer performance improvement or add a persistent cache without measurement.
+
+P0 integration is a separate release gate. The one overlapping file is `app/[locale]/page.tsx`: P0's streamed `Gallery` under Suspense must be retained, rather than restoring this branch's page-level gallery await. Place the degraded notice inside that `Gallery` alongside `GlimpseGallery`, and reconcile P0's display deadline with the five-second admission-plus-read budget (including queued work). Verify the integrated candidate's instant shell and degraded behavior; this branch does not modify or merge P0.
+
+Hosted verification and independent exact-head review remain required before release. No production mutation is part of verification.

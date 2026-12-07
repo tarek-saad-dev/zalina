@@ -84,6 +84,7 @@ export default async function Home({ params }: Props) {
         <SignatureMoments moments={moments} />
         <DayNightExperience />
         <MarketShowcase stalls={stalls} zoneName={marketZoneName} />
+        {galleryCatalog.degraded && <p role="status" className="px-6 text-center">{apiLocale === "ar" ? "بعض الصور غير متاحة مؤقتاً. يرجى تحديث الصفحة للمحاولة مجدداً." : "Some images are temporarily unavailable. Please refresh to try again."}</p>}
         <GlimpseGallery items={glimpseItems} />
         <ZalinaPromise />
         <WeddingShowcase />
