@@ -11,7 +11,7 @@ import { WEDDING_COPY } from "./content/weddingCopy";
 import { pickLocale } from "./content/locale";
 import { WeddingPlanner } from "./WeddingPlanner";
 
-interface WeddingBookingModalProps {
+export interface WeddingBookingModalProps {
   open: boolean;
   onClose: () => void;
   packages: WeddingPackage[];
@@ -29,6 +29,11 @@ export function WeddingBookingModal({
   const titleId = useId();
   const { lenis } = useSmoothScroll();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (open) closeRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -131,6 +136,7 @@ export function WeddingBookingModal({
 
               <button
                 type="button"
+                ref={closeRef}
                 onClick={onClose}
                 className="shrink-0 w-11 h-11 inline-flex items-center justify-center touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,175,55,0.55)]"
                 style={{
