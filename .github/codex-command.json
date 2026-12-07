@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 88,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-88-fix-8e70ca2b-admission-revalidation"
+  "request_id": "pr-88-review-3bdbe9ac"
 }
