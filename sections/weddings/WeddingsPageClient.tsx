@@ -26,7 +26,7 @@ interface WeddingsPageClientProps {
 
 export function WeddingsPageClient({ packages, bookingsEnabled = true, mockMode = false }: WeddingsPageClientProps) {
   const locale = useBookingLocale();
-  const { lenis } = useSmoothScroll();
+  const { lenis, isLiveInstance } = useSmoothScroll();
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(
     null
   );
@@ -36,7 +36,7 @@ export function WeddingsPageClient({ packages, bookingsEnabled = true, mockMode 
   const opener = useRef<HTMLElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const loadingDialogRef = useRef<HTMLDivElement>(null);
-  useBookingScrollLock(bookingOpen && bookingsEnabled, lenis);
+  useBookingScrollLock(bookingOpen && bookingsEnabled, lenis, isLiveInstance);
 
   useEffect(() => {
     if (load.status !== "loading") return;

@@ -1,56 +1,121 @@
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SmoothScrollProvider, useSmoothScroll } from "@/components/motion/SmoothScrollProvider";
 import { useBookingScrollLock } from "../useBookingScrollLock";
 
-function instance(stopped = false) {
-  return { isStopped: stopped, stop() { this.isStopped = true; }, start() { this.isStopped = false; } };
-}
-function Probe({ open, lenis }: { open: boolean; lenis: ReturnType<typeof instance> | null; phase?: string }) {
-  useBookingScrollLock(open, lenis as never);
+const env = vi.hoisted(() => ({
+  smooth: true,
+  instances: [] as any[],
+  change: (() => {}) as () => void,
+}));
+
+// Model Lenis' shared root classes, including start() mutating them after destroy().
+vi.mock("lenis", () => ({ default: class {
+  isStopped = false;
+  destroyed = false;
+  start = vi.fn(() => { this.isStopped = false; document.documentElement.classList.remove("lenis-stopped"); document.documentElement.classList.add("lenis", "lenis-smooth"); });
+  stop = vi.fn(() => { this.isStopped = true; document.documentElement.classList.add("lenis-stopped"); document.documentElement.classList.remove("lenis-smooth"); });
+  destroy = vi.fn(() => { this.destroyed = true; document.documentElement.classList.remove("lenis", "lenis-smooth", "lenis-stopped"); });
+  constructor() { env.instances.push(this); document.documentElement.classList.add("lenis", "lenis-smooth"); }
+  on() {} raf() {} resize() {}
+} }));
+vi.mock("@/lib/motion/gsap", () => ({ registerGSAP: vi.fn(), gsap: { ticker: { add: vi.fn(), remove: vi.fn(), lagSmoothing: vi.fn() } }, ScrollTrigger: { update: vi.fn(), refresh: vi.fn() } }));
+vi.mock("@/lib/motion/deviceCapability", () => ({ getDeviceCapability: () => ({ prefersSmoothScroll: env.smooth }) }));
+vi.mock("@/lib/motion/reducedMotion", () => ({ subscribeReducedMotion: (cb: () => void) => { env.change = cb; return () => {}; } }));
+
+function Probe({ open }: { open: boolean }) {
+  const { lenis, isLiveInstance } = useSmoothScroll();
+  useBookingScrollLock(open, lenis, isLiveInstance);
   return null;
+}
+function render(open: boolean) {
+  return create(React.createElement(SmoothScrollProvider, null, React.createElement(Probe, { open })));
+}
+function update(root: ReactTestRenderer, open: boolean) {
+  root.update(React.createElement(SmoothScrollProvider, null, React.createElement(Probe, { open })));
+}
+function setup(smooth = true) {
+  env.smooth = smooth;
+  env.instances = [];
+  const classes = new Set<string>();
+  const classList = { add: (...names: string[]) => names.forEach(name => classes.add(name)), remove: (...names: string[]) => names.forEach(name => classes.delete(name)) };
+  const body = { style: { overflow: "scroll" } };
+  vi.stubGlobal("document", { body, documentElement: { classList } });
+  vi.stubGlobal("window", { matchMedia: () => ({ addEventListener() {}, removeEventListener() {} }) });
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  return { body, classes };
 }
 afterEach(() => vi.unstubAllGlobals());
 
-describe("booking scroll lock", () => {
-  it("keeps the lock across loading, error, retry and ready, then restores on cancel", () => {
-    const body = { style: { overflow: "scroll" } };
-    vi.stubGlobal("document", { body });
-    const lenis = instance();
+describe("booking scroll lock with provider lifecycle", () => {
+  it("restores owned locks on close and unmount", () => {
+    const { body } = setup();
     let root!: ReactTestRenderer;
-    act(() => { root = create(React.createElement(Probe, { open: true, lenis })); });
+    act(() => { root = render(true); });
+    const first = env.instances[0];
     expect(body.style.overflow).toBe("hidden");
-    expect(lenis.isStopped).toBe(true);
-    for (const phase of ["error", "retry", "ready"]) {
-      act(() => root.update(React.createElement(Probe, { open: true, lenis, phase })));
-      expect(body.style.overflow).toBe("hidden");
-      expect(lenis.isStopped).toBe(true);
-    }
-    act(() => root.update(React.createElement(Probe, { open: false, lenis })));
+    expect(first.isStopped).toBe(true);
+    act(() => update(root, false));
     expect(body.style.overflow).toBe("scroll");
-    expect(lenis.isStopped).toBe(false);
+    expect(first.start).toHaveBeenCalledTimes(1);
+    act(() => update(root, true));
+    act(() => root.unmount());
+    expect(body.style.overflow).toBe("scroll");
+    // Provider cleanup may destroy before consumer cleanup; never restart a dead instance.
+    expect(first.destroyed).toBe(true);
+    expect(first.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not restart a destroyed instance or disturb replacement root classes", () => {
+    const { body, classes } = setup();
+    let root!: ReactTestRenderer;
+    act(() => { root = render(true); });
+    const first = env.instances[0];
+    act(() => env.change());
+    const second = env.instances[1];
+    expect(first.destroyed).toBe(true);
+    expect(first.start).not.toHaveBeenCalled();
+    expect(second.isStopped).toBe(true);
+    expect(classes.has("lenis-stopped")).toBe(true);
+    expect(classes.has("lenis-smooth")).toBe(false);
+    expect(body.style.overflow).toBe("hidden");
+    act(() => update(root, false));
+    expect(second.start).toHaveBeenCalledTimes(1);
+    expect(classes.has("lenis-smooth")).toBe(true);
     act(() => root.unmount());
   });
 
-  it("handles arriving and changing instances and preserves a previously stopped instance on disable and unmount", () => {
-    const body = { style: { overflow: "auto" } };
-    vi.stubGlobal("document", { body });
-    const first = instance();
-    const second = instance(true);
+  it("handles native fallback and a later arriving instance", () => {
+    const { body, classes } = setup(false);
     let root!: ReactTestRenderer;
-    act(() => { root = create(React.createElement(Probe, { open: true, lenis: null })); });
-    act(() => root.update(React.createElement(Probe, { open: true, lenis: first })));
-    expect(first.isStopped).toBe(true);
-    act(() => root.update(React.createElement(Probe, { open: true, lenis: second })));
-    expect(first.isStopped).toBe(false);
-    expect(second.isStopped).toBe(true);
+    act(() => { root = render(true); });
     expect(body.style.overflow).toBe("hidden");
-    act(() => root.update(React.createElement(Probe, { open: false, lenis: second })));
-    expect(second.isStopped).toBe(true);
-    expect(body.style.overflow).toBe("auto");
-    act(() => root.update(React.createElement(Probe, { open: true, lenis: first })));
+    env.smooth = true;
+    act(() => env.change());
+    const first = env.instances[0];
+    expect(first.isStopped).toBe(true);
+    env.smooth = false;
+    act(() => env.change());
+    expect(first.start).not.toHaveBeenCalled();
+    expect(classes.has("lenis")).toBe(false);
+    expect(classes.has("lenis-stopped")).toBe(false);
+    act(() => update(root, false));
+    expect(body.style.overflow).toBe("scroll");
     act(() => root.unmount());
-    expect(first.isStopped).toBe(false);
-    expect(body.style.overflow).toBe("auto");
+  });
+
+  it("does not resume an instance stopped before booking opens", () => {
+    setup();
+    let root!: ReactTestRenderer;
+    act(() => { root = render(false); });
+    const first = env.instances[0];
+    first.stop();
+    act(() => update(root, true));
+    act(() => update(root, false));
+    expect(first.isStopped).toBe(true);
+    expect(first.start).not.toHaveBeenCalled();
+    act(() => root.unmount());
   });
 });
