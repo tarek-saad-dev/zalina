@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 86,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-86-fix-5cb27cd4-lifecycle-1"
+  "request_id": "pr-86-review-cbbc97de-failed-gate"
 }
