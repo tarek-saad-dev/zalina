@@ -1,57 +1,89 @@
-// Read-only browser measurements against a production build and the local fixture.
-const { chromium } = require('playwright');
+// Run only with an OS-level outbound deny boundary; routing is defense in depth.
+const {chromium} = require('playwright');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
+const {cls} = require('./metrics.cjs');
 const output = process.argv[2];
 if (!output) throw Error('Usage: node browser.cjs <output.json>');
+const fixture = 'http://127.0.0.1:4187/__fixture';
 const origin = 'http://127.0.0.1:3000';
+async function counts() { return (await (await fetch(fixture)).json()).data; }
 (async () => {
   const browser = await chromium.launch({headless:true});
-  const results = [];
+  const report = {kind:'lab; not field INP', browserVersion:browser.version(), window:'navigation through load plus 3000ms; encoded response bytes in that window', cache:'interception disables HTTP cache; repeated navigation is not warm', results:[], failures:[]};
   try {
-    for (const locale of ['en','ar']) for (const announcement of ['card','banner']) for (const blocked of [false,true]) for (const slow of [false,true]) {
-      const response = await fetch('http://127.0.0.1:4187/__fixture', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({announcement})});
-      assert.equal(response.status,200);
-      const context = await browser.newContext({viewport:{width:390,height:844}, locale, serviceWorkers:'block'});
+    // Pairwise coverage keeps execution bounded; every locale and format has default and constrained coverage.
+    for (const locale of ['en','ar']) for (const announcement of ['card','banner']) for (const profile of ['default','slow4','slow6']) {
+      const scenario = `${locale}-${announcement}-${profile}`;
+      const blocked = profile === 'slow6';
+      let context;
       try {
-        await context.route('**/*', async route => {
+        assert.equal((await fetch(fixture,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({announcement,delayMs:8000})})).status,200);
+        context = await browser.newContext({viewport:profile === 'default' ? {width:1280,height:800} : {width:390,height:844},locale,serviceWorkers:'block',reducedMotion:blocked ? 'reduce' : 'no-preference'});
+        await context.route('**/*', route => {
           const req = route.request(), url = new URL(req.url());
-          if (url.hostname !== '127.0.0.1' || !['3000','4187'].includes(url.port) || !['GET','HEAD'].includes(req.method())) return route.abort();
-          if (blocked && ['image','media'].includes(req.resourceType())) return route.abort();
-          if (url.pathname.includes('/events/announcement')) await new Promise(resolve => setTimeout(resolve,1500));
+          if (url.hostname !== '127.0.0.1' || !['3000','4187'].includes(url.port) || !['GET','HEAD'].includes(req.method()) || (blocked && ['image','media'].includes(req.resourceType()))) return route.abort();
           return route.continue();
         });
-        const page = await context.newPage();
-        const cdp = await context.newCDPSession(page);
+        const page = await context.newPage(), cdp = await context.newCDPSession(page);
         await cdp.send('Network.enable');
-        if (slow) {
-          await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750});
-          await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+        if (profile !== 'default') {
+          await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:400,downloadThroughput:50000,uploadThroughput:50000});
+          await cdp.send('Emulation.setCPUThrottlingRate',{rate:profile === 'slow4' ? 4 : 6});
         }
         await page.addInitScript(() => {
-          window.__lab = {lcp:null, cls:0};
+          window.__lab = {lcp:null, shifts:[]};
           new PerformanceObserver(list => { for (const e of list.getEntries()) window.__lab.lcp = e.startTime; }).observe({type:'largest-contentful-paint',buffered:true});
-          new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__lab.cls += e.value; }).observe({type:'layout-shift',buffered:true});
+          new PerformanceObserver(list => { for (const e of list.getEntries()) window.__lab.shifts.push({startTime:e.startTime,value:e.value,hadRecentInput:e.hadRecentInput}); }).observe({type:'layout-shift',buffered:true});
         });
-        for (const cache of ['cold','warm']) {
-          let bytes = 0;
-          const onFinished = event => { bytes += event.encodedDataLength; };
-          cdp.on('Network.loadingFinished',onFinished);
-          await page.goto(`${origin}/${locale}`,{waitUntil:'load',timeout:90000});
-          await page.waitForTimeout(3000);
-          const metrics = await page.evaluate(() => ({fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,...window.__lab}));
-          const event = page.getByText(locale === 'ar' ? 'إعلان تجريبي' : 'Fixture announcement', {exact:false}).first();
-          await event.waitFor({state:'visible',timeout:30000});
-          const link = event.locator('xpath=ancestor-or-self::a[1]');
-          assert.equal(await link.count(),1,'Announcement must be a link');
-          await link.focus();
-          assert.equal(await link.evaluate(el => el === document.activeElement),true);
-          cdp.off('Network.loadingFinished',onFinished);
-          results.push({locale,announcement,blocked,slow,cache,...metrics,transferredBytes:bytes});
-          assert.notEqual(metrics.fcp,null,'FCP unavailable');
-          assert.notEqual(metrics.lcp,null,'LCP unavailable');
-        }
-      } finally { await context.close(); }
+        let bytes = 0, cached = 0;
+        cdp.on('Network.loadingFinished', e => { bytes += e.encodedDataLength; });
+        cdp.on('Network.requestServedFromCache', () => { cached++; });
+        const navigation = page.goto(`${origin}/${locale}?qa=preserved`,{waitUntil:'load',timeout:90000});
+        navigation.catch(() => {}); // The context may close after an earlier assertion fails.
+        // Observe the upstream request and verify the hero while the fixture is still holding it.
+        const deadline = Date.now()+15000;
+        while (!(await counts()).announcementRequests && Date.now()<deadline) await new Promise(r=>setTimeout(r,100));
+        assert.ok((await counts()).announcementRequests > 0, 'Fixture did not receive announcement request');
+        const hero = page.locator('main a[href*="/book-now"]').first();
+        await hero.waitFor({state:'visible',timeout:5000});
+        assert.equal((await counts()).announcementResponses,0,'Hero appeared only after delayed announcement resolved');
+        await navigation;
+        await page.waitForTimeout(3000);
+        const lab = await page.evaluate(() => ({fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,...window.__lab}));
+        const row = {scenario,fcp:lab.fcp,lcp:lab.lcp,cls:cls(lab.shifts),transferredBytes:bytes,cacheResponses:cached};
+        for (const key of ['fcp','lcp','cls','transferredBytes']) assert.ok(Number.isFinite(row[key]) && row[key]>=0,`Missing ${key}`);
+        const section = page.locator(`[data-event-announcement="${announcement}"]`);
+        await section.waitFor({state:'visible',timeout:30000});
+        const link = section.locator('a[href*="/events/fixture"]').last();
+        await link.waitFor({state:'visible'}); await link.focus();
+        assert.equal(await link.evaluate(el=>el===document.activeElement),true);
+        await link.click(); await page.waitForURL(/\/events\/fixture/);
+        const booking = page.locator('a[href*="event-packages"], a[href*="book-now"]').first();
+        await booking.click();
+        assert.match(page.url(), /event-packages|book-now/);
+        const status = await counts(); assert.equal(status.create,0); assert.equal(status.pay,0);
+        report.results.push(row);
+      } catch (e) { report.failures.push({scenario,error:String(e.stack || e)}); }
+      finally { if (context) await context.close(); }
     }
-  } finally { await browser.close(); fs.writeFileSync(output,JSON.stringify({kind:'lab; not field INP',results},null,2)+'\n'); }
+    // No-JS fallback must retain the query when following the hero booking link.
+    for (const locale of ['en','ar']) {
+      const scenario = `${locale}-no-js`;
+      const context = await browser.newContext({javaScriptEnabled:false,serviceWorkers:'block'});
+      try {
+        await context.route('**/*', route => { const r=route.request(), u=new URL(r.url()); return u.hostname==='127.0.0.1' && ['3000','4187'].includes(u.port) && ['GET','HEAD'].includes(r.method()) ? route.continue() : route.abort(); });
+        const page = await context.newPage();
+        await page.goto(`${origin}/${locale}?qa=preserved`,{waitUntil:'load',timeout:90000});
+        const link = page.locator('main a[href*="/book-now"]').first(); await link.click();
+        assert.match(page.url(), /\/book-now/); assert.equal(new URL(page.url()).searchParams.get('qa'),'preserved');
+        const status = await counts(); assert.equal(status.create,0); assert.equal(status.pay,0);
+      } catch(e) { report.failures.push({scenario,error:String(e.stack || e)}); }
+      finally { await context.close(); }
+    }
+  } finally {
+    await browser.close(); report.passed = report.failures.length === 0 && report.results.length === 12;
+    fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
+    if (!report.passed) process.exitCode=1;
+  }
 })().catch(error => { console.error(error); process.exitCode=1; });
