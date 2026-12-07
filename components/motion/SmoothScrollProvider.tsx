@@ -11,16 +11,37 @@ export function useSmoothScroll() { return useContext(SmoothScrollContext); }
 export function SmoothScrollProvider({ children, enabled = false }: { children: React.ReactNode; enabled?: boolean }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
   useEffect(() => {
+    setLenis(null);
     if (!enabled) return;
     let cancelled = false;
     let instance: Lenis | null = null;
     let observer: ResizeObserver | null = null;
     let frame: number | null = null;
     let tickerAttached = false;
+    let listenerAttached = false;
+    let tornDown = false;
+    let initializationStarted = false;
+    const root = document.documentElement;
+    const classNames = ["lenis", "lenis-smooth", "zalina-smooth-scroll"];
+    const originalClasses = new Set(classNames.filter((name) => root.classList.contains(name)));
+    const safely = (release: () => void) => { try { release(); } catch { /* Continue releasing the remaining resources. */ } };
+    const teardown = () => {
+      if (tornDown) return;
+      tornDown = true;
+      if (observer) safely(() => observer?.disconnect());
+      if (frame !== null) safely(() => cancelAnimationFrame(frame!));
+      if (tickerAttached) safely(() => gsap.ticker.remove(tick));
+      if (listenerAttached) safely(() => document.removeEventListener("visibilitychange", visibility));
+      if (instance) safely(() => instance?.destroy());
+      if (initializationStarted) for (const name of classNames) safely(() => {
+        if (originalClasses.has(name)) root.classList.add(name);
+        else root.classList.remove(name);
+      });
+    };
     const tick = (time: number) => instance?.raf(time * 1000);
     const visibility = () => {
       if (document.hidden && tickerAttached) { gsap.ticker.remove(tick); tickerAttached = false; }
-      else if (!document.hidden && !tickerAttached && instance) { gsap.ticker.add(tick); tickerAttached = true; }
+      else if (!document.hidden && !tickerAttached && instance) { tickerAttached = true; gsap.ticker.add(tick); }
     };
     const scheduleRefresh = () => {
       if (frame !== null) return;
@@ -28,24 +49,23 @@ export function SmoothScrollProvider({ children, enabled = false }: { children: 
     };
     void import("lenis").then(({ default: LenisClass }) => {
       if (cancelled) return;
+      initializationStarted = true;
       instance = new LenisClass({ autoRaf: false, lerp: 0.085, smoothWheel: true, syncTouch: false, touchMultiplier: 1.2 });
       instance.on("scroll", ScrollTrigger.update);
       document.documentElement.classList.add("lenis", "lenis-smooth", "zalina-smooth-scroll");
+      listenerAttached = true;
       document.addEventListener("visibilitychange", visibility);
       visibility();
       if (typeof ResizeObserver !== "undefined") { observer = new ResizeObserver(scheduleRefresh); observer.observe(document.body); }
-      setLenis(instance);
       scheduleRefresh();
-    }).catch(() => { /* Native scrolling remains available if the enhancement cannot load. */ });
+      setLenis(instance);
+    }).catch(() => {
+      teardown();
+      if (!cancelled) setLenis(null);
+    });
     return () => {
       cancelled = true;
-      document.removeEventListener("visibilitychange", visibility);
-      if (tickerAttached) gsap.ticker.remove(tick);
-      if (frame !== null) cancelAnimationFrame(frame);
-      observer?.disconnect();
-      instance?.destroy();
-      document.documentElement.classList.remove("lenis", "lenis-smooth", "zalina-smooth-scroll");
-      setLenis(null);
+      teardown();
     };
   }, [enabled]);
   const value = useMemo(() => ({ lenis, enabled: enabled && lenis !== null }), [lenis, enabled]);
