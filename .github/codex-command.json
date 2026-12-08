@@ -1,6 +1,6 @@
 {
-  "action": "REVIEW",
+  "action": "FIX_FINDINGS",
   "number": 89,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-89-review-d7b13ca7"
+  "request_id": "pr-89-fix-d7b13ca7-recovery-stale-reload"
 }
