@@ -3,6 +3,7 @@ import { effectiveBookingSettings } from "@/lib/static-cms/booking-settings";
 import type { Metadata } from "next";
 import { eventLandingPath, getEventAnnouncement, getEventEdition } from "@/lib/api/events";
 import { isEventAnnouncement, isEventLanding } from "@/lib/api/event-runtime";
+import { FeaturedEventReveal } from "@/components/events/FeaturedEventReveal";
 import { EventAnnouncementView } from "@/components/events/EventAnnouncement";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import {
@@ -63,7 +64,7 @@ async function EventSlot({ locale }: { locale: string }) {
   const edition = active ? await bounded(getEventEdition(active.edition_slug, apiLocale), null) : null;
   const details = isEventLanding(edition) && edition.slug === active?.edition_slug && edition.event_edition_id === active.event_edition_id && "packages" in edition ? edition : null;
   const event = active ? <EventAnnouncementView announcement={active} locale={locale} edition={details} bookingsEnabled={effectiveBookingSettings().policy.event} /> : null;
-  return active?.type === "card" ? <div className="lux-hero-event-slot">{event}</div> : active?.type === "banner" ? <div className="lux-hero-event-banner">{event}</div> : null;
+  return active?.type === "card" ? <FeaturedEventReveal>{event}</FeaturedEventReveal> : active?.type === "banner" ? <div className="lux-hero-event-banner">{event}</div> : null;
 }
 
 async function Moments({ locale }: { locale: string }) {
