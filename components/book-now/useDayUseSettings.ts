@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   getDayUseProducts,
@@ -31,8 +31,9 @@ export function useDayUseSettings(options: {
   const [loadedLocale, setLoadedLocale] = useState<string | undefined>(undefined);
 
   const request = useRef<{ id: number; controller: AbortController | null }>({ id: 0, controller: null });
-  const load = useCallback(async () => {
-    if (!enabled) return;
+  const committedLoad = useRef<(() => Promise<void>) | null>(null);
+  const load: () => Promise<void> = useCallback(async () => {
+    if (!enabled || committedLoad.current !== load) return;
     request.current.controller?.abort();
     const controller = new AbortController();
     const id = ++request.current.id;
@@ -55,6 +56,15 @@ export function useDayUseSettings(options: {
       setStatus("error");
     }
   }, [enabled, locale, fallback]);
+
+  useLayoutEffect(() => {
+    committedLoad.current = load;
+    return () => {
+      committedLoad.current = null;
+      request.current.id++;
+      request.current.controller?.abort();
+    };
+  }, [load]);
 
   useEffect(() => {
     if (!enabled) {

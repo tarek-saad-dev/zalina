@@ -35,10 +35,10 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   const observatory = observatoryQuery.product;
   const observatoryAvailable = (policy?.observatory ?? observatorySalesEnabled) && observatoryQuery.status === "ready" && observatory != null;
   const dayUseQuery = useDayUseSettings({
-    enabled: policy?.day_use ?? true,
+    enabled: true,
     locale,
   });
-  const ticketAddOnQuery = useTicketAddOns(locale, policy?.day_use ?? true);
+  const ticketAddOnQuery = useTicketAddOns(locale, true);
 
   const {
     state,
@@ -106,10 +106,11 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const operationLocked = useRef(false);
   const checkingObservatory = useRef(false);
+  const bookingProtected = useRef(false);
 
   // Never submit an add-on that has disappeared, changed currency, or is not checkout-ready.
   useEffect(() => {
-    if (!operationLocked.current && state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && ticketAddOnQuery.status !== "idle" && !lanternSelected) {
+    if (!operationLocked.current && !bookingProtected.current && state.lanternAddOnId != null && ticketAddOnQuery.status !== "loading" && ticketAddOnQuery.status !== "idle" && !lanternSelected) {
       setLanternAddOnId(null);
     }
   }, [state.lanternAddOnId, ticketAddOnQuery.status, lanternSelected, setLanternAddOnId]);
@@ -185,6 +186,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   });
 
   operationLocked.current = isBusy || operationLocked.current && checkingObservatory.current;
+  bookingProtected.current = isBusy || hasActiveHold;
 
   // Sync reference into wizard state for Phase 5 recovery surfaces
   const lastSyncedRef = useRef<string | null>(null);
@@ -265,6 +267,8 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
   const interactionBusy = isBusy || checkingPrice || checkingDates;
   const latestState = useRef(state);
   latestState.current = state;
+  const latestPolicy = useRef(policy);
+  latestPolicy.current = policy;
   const verifyDates = async () => {
     if(dateFlight.current) return false;
     const intent=latestState.current;
@@ -308,12 +312,15 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
     if (checkingObservatory.current || isBusy || dateFlight.current || (!checkout.booking && checkout.error?.kind === "network" && state.productType !== "observatory")) return;
     if (!checkout.booking && policy && state.productType && !policy[state.productType]) return;
     if (!checkout.booking && state.productType === "observatory" && !observatoryAvailable) return;
-    if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
     if (checkout.booking && checkout.phase === "error") {
       void retryPayment();
       return;
     }
-    if (!checkout.booking && state.productType !== "observatory" && !await verifyDates()) return;
+    if (!productSelectionValid || (state.lanternAddOnId != null && !lanternSelected)) return;
+    if (!checkout.booking && state.productType !== "observatory") {
+      if (!await verifyDates()) return;
+      if (state.productType && latestPolicy.current && !latestPolicy.current[state.productType]) return;
+    }
     if (!checkout.booking && state.productType === "observatory") {
       if (checkingObservatory.current) return;
       checkingObservatory.current = true;
@@ -327,7 +334,7 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
           setQuoteChange({ oldPrice: observatory.price_per_guest, oldCurrency: observatory.currency, newPrice: fresh.price_per_guest, newCurrency: fresh.currency });
           return;
         }
-        if (quoteChange || !await verifyDates() || latestState.current !== intent) return;
+        if (quoteChange || !await verifyDates() || latestState.current !== intent || (latestPolicy.current && !latestPolicy.current.observatory)) return;
         await reserveAndPay();
       } finally { checkingObservatory.current = false; operationLocked.current = false; setCheckingPrice(false); }
       return;
@@ -352,8 +359,8 @@ export function BookNowPage({ catalog, observatorySalesEnabled = false, mockMode
     isLastStep &&
     canSubmit && !interactionBusy && !(!checkout.booking && checkout.error?.kind === "network" && state.productType !== "observatory") &&
     (state.productType !== "observatory" || observatoryAvailable || checkout.booking != null) &&
-    productSelectionValid &&
-    (state.lanternAddOnId == null || lanternSelected) &&
+    (checkout.booking != null || (productSelectionValid && (state.lanternAddOnId == null || lanternSelected))) &&
+    (checkout.booking != null || !policy || !state.productType || policy[state.productType]) &&
     checkout.phase !== "expired" &&
     checkout.phase !== "already_paid";
 
