@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
-  "number": 75,
+  "action": "EXECUTE",
+  "number": 74,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-75-fix-home-critical-path-and-fingerprinted-icons"
+  "request_id": "issue-74-execute-omitted-static-icons-only"
 }
