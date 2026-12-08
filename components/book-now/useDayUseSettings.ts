@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   getDayUseProducts,
@@ -28,16 +28,27 @@ export function useDayUseSettings(options: {
   const [status, setStatus] = useState<DayUseProductsStatus>("idle");
   const [products, setProducts] = useState<DayUseProduct[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadedLocale, setLoadedLocale] = useState<string | undefined>(undefined);
 
-  const load = useCallback(async () => {
-    if (!enabled) return;
+  const request = useRef<{ id: number; controller: AbortController | null }>({ id: 0, controller: null });
+  const committedLoad = useRef<(() => Promise<void>) | null>(null);
+  const load: () => Promise<void> = useCallback(async () => {
+    if (!enabled || committedLoad.current !== load) return;
+    request.current.controller?.abort();
+    const controller = new AbortController();
+    const id = ++request.current.id;
+    request.current.controller = controller;
+    setProducts([]);
+    setLoadedLocale(locale);
     setStatus("loading");
     setError(null);
     try {
-      const data = await getDayUseProducts(locale);
+      const data = await getDayUseProducts(locale, controller.signal);
+      if (id !== request.current.id) return;
       setProducts(data);
       setStatus("ready");
     } catch (err) {
+      if (id !== request.current.id) return;
       const message =
         err instanceof ApiError ? err.message : fallback;
       setProducts([]);
@@ -46,20 +57,35 @@ export function useDayUseSettings(options: {
     }
   }, [enabled, locale, fallback]);
 
+  useLayoutEffect(() => {
+    committedLoad.current = load;
+    return () => {
+      committedLoad.current = null;
+      request.current.id++;
+      request.current.controller?.abort();
+    };
+  }, [load]);
+
   useEffect(() => {
     if (!enabled) {
+      setProducts([]);
+      setError(null);
       setStatus("idle");
       return;
     }
     void load();
+    return () => {
+      request.current.id++;
+      request.current.controller?.abort();
+    };
   }, [enabled, load]);
 
   return {
-    status,
-    products,
+    status: !enabled ? "idle" as const : loadedLocale !== locale ? "loading" as const : status,
+    products: enabled && loadedLocale === locale ? products : [],
     /** @deprecated Use products — single settings object no longer returned. */
     settings: null as null,
-    error,
+    error: enabled && loadedLocale === locale ? error : null,
     reload: load,
   };
 }

@@ -17,11 +17,13 @@ function asDayUseProductList(raw: unknown): RawDayUseProduct[] {
 
 /** GET /day-use — public Day Use product catalog (array in response.data). */
 export async function getDayUseProducts(
-  locale?: string
+  locale?: string,
+  signal?: AbortSignal
 ): Promise<DayUseProduct[]> {
   const raw = await apiFetch<unknown>("/day-use", {
     locale: resolveApiLocale(locale),
     cache: "no-store",
+    signal,
   });
   return asDayUseProductList(raw)
     .map(normalizeDayUseProduct)

@@ -8,7 +8,7 @@ import { formatMoneyAmount } from "./bookingMedia";
 export function StepLanternAddOn({state, option, status, locale, onToggle}: {
   state: BookingState;
   option: BookableTicketAddOn | null;
-  status: "loading" | "ready" | "error";
+  status: "idle" | "loading" | "ready" | "error";
   locale: "en" | "ar";
   onToggle: () => void;
 }) {

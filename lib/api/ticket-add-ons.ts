@@ -39,7 +39,7 @@ export function normalizeBookableTicketAddOns(raw: unknown): BookableTicketAddOn
   }
   return result;
 }
-export async function getBookableTicketAddOns(locale?: string): Promise<BookableTicketAddOn[]> {
-  const raw = await apiFetch<unknown>("/ticket-add-ons", {locale: resolveApiLocale(locale), cache: "no-store"});
+export async function getBookableTicketAddOns(locale?: string, signal?: AbortSignal): Promise<BookableTicketAddOn[]> {
+  const raw = await apiFetch<unknown>("/ticket-add-ons", {locale: resolveApiLocale(locale), cache: "no-store", signal});
   return normalizeBookableTicketAddOns(raw);
 }
