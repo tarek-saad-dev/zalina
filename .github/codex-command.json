@@ -1,6 +1,6 @@
 {
-  "action": "EXECUTE",
-  "number": 82,
+  "action": "FIX_FINDINGS",
+  "number": 75,
   "requested_by": "tarek-saad-dev",
-  "request_id": "issue-82-execute-readonly-health-tooling-1"
+  "request_id": "pr-75-fix-home-critical-path-and-fingerprinted-icons"
 }
