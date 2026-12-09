@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 75,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-75-fix-29343d03-visible-event-safe-lab-metrics"
+  "request_id": "pr-75-review-1c15fd7c-visible-event-metrics"
 }
