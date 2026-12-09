@@ -28,7 +28,7 @@ export function HeritageStory() {
         <div className="max-w-3xl mx-auto text-center">
           {/* Decorative Top Ornament */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
+            initial={false}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
@@ -71,7 +71,7 @@ export function HeritageStory() {
 
           {/* Main Heading */}
           <motion.h2
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
@@ -84,7 +84,7 @@ export function HeritageStory() {
 
           {/* Luxury Divider */}
           <motion.div
-            initial={{ scaleX: 0 }}
+            initial={false}
             whileInView={{ scaleX: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.3 }}
@@ -94,7 +94,7 @@ export function HeritageStory() {
 
           {/* Story Text - Single Compact Paragraph */}
           <motion.p
-            initial={{ opacity: 0, y: 15 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.4 }}
@@ -106,7 +106,7 @@ export function HeritageStory() {
 
           {/* Decorative Bottom Ornament */}
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.5 }}

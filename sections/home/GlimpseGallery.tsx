@@ -438,7 +438,7 @@ export function GlimpseGallery({ items = [] }: GlimpseGalleryProps) {
       <div className="lux-container" style={{ marginBottom: "var(--space-6)" }}>
         <div className="text-center">
           <motion.p
-            initial={{ opacity: 0, y: 15 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -449,7 +449,7 @@ export function GlimpseGallery({ items = [] }: GlimpseGalleryProps) {
           </motion.p>
           <motion.h2
             id="glimpse-gallery-title"
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
@@ -459,7 +459,7 @@ export function GlimpseGallery({ items = [] }: GlimpseGalleryProps) {
             {t("title")}
           </motion.h2>
           <motion.p
-            initial={{ opacity: 0, y: 15 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.2 }}

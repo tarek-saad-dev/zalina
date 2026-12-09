@@ -9,13 +9,13 @@ const selections = new Map();
 function issuedTickets(reference) { return (selections.get(reference) || []).flatMap(item => Array.from({length: item.quantity}, (_, i) => ({ticket_code: `T-${reference}-${item.package_id}-${i+1}`, status:'valid', package_name_en:`Package ${item.package_id}`, package_name_ar:`باقة ${item.package_id}`, guests_per_package:2, valid_from:null, valid_to:null}))); }
 // Controls are reachable only on the loopback fixture, never through the site proxy.
 let control = {};
-let counts = { create: 0, pay: 0, availability: 0 };
+let counts = { create: 0, pay: 0, availability: 0, announcementReceived: 0, announcementSent: 0, announcementRequests: 0, announcementResponses: 0 };
 function readJson(req, callback) { let body = ''; req.on('data', chunk => { body += chunk; if (body.length > 10000) req.destroy(); }); req.on('end', () => { try { callback(JSON.parse(body || '{}')); } catch { callback({}); } }); }
 
 function send(res, status, data) { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(status < 400 ? { success: true, data } : { success: false, message: 'Fixture unavailable' })); }
 http.createServer((req, res) => {
   const path = new URL(req.url, `http://${host}:${port}`).pathname;
-  if (path === '/__fixture' && req.method === 'POST') return readJson(req, input => { control = input; counts = { create: 0, pay: 0, availability: 0 }; send(res, 200, counts); });
+  if (path === '/__fixture' && req.method === 'POST') return readJson(req, input => { control = input; counts = { create: 0, pay: 0, availability: 0, announcementReceived: 0, announcementSent: 0, announcementRequests: 0, announcementResponses: 0 }; send(res, 200, counts); });
   if (path === '/__fixture' && req.method === 'GET') return send(res, 200, counts);
   if (path === '/__fixture/finish-fulfillment' && req.method === 'POST') { control.releaseFulfillment = true; return send(res, 200, counts); }
   if (req.method === 'GET' && path === '/media/assets/card-portrait-fixture') {
@@ -32,7 +32,7 @@ http.createServer((req, res) => {
     res.writeHead(200, {'content-type':'image/svg+xml','cache-control':'private, no-store','x-robots-tag':'noindex, nofollow'});
     return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#c9a35c"/></svg>');
   }
-  if (req.method === 'GET' && path === '/api/v1/events/announcement') return send(res, 200, control.announcement === 'none' ? null : { ...announcement, type: control.announcement || 'card', title_en: control.title || announcement.title_en, image_url: control.announcement === 'banner' ? '/media/assets/announcement-fixture' : '/media/assets/card-portrait-fixture', description_en: 'A festive evening with dining and live entertainment.', description_ar: 'أمسية احتفالية مع العشاء والعروض الحية.' });
+  if (req.method === 'GET' && path === '/api/v1/events/announcement') { counts.announcementReceived++; counts.announcementRequests++; const requestCounts = counts; const requestControl = { ...control }; return setTimeout(() => { requestCounts.announcementSent++; requestCounts.announcementResponses++; send(res, 200, requestControl.announcement === 'none' ? null : { ...announcement, type: requestControl.announcement || 'card', title_en: requestControl.title || announcement.title_en, image_url: requestControl.announcement === 'banner' ? '/media/assets/announcement-fixture' : '/media/assets/card-portrait-fixture', description_en: 'A festive evening with dining and live entertainment.', description_ar: 'أمسية احتفالية مع العشاء والعروض الحية.' }); }, Math.min(Math.max(0, Number(requestControl.delayMs) || 0), 30000)); }
   if (req.method === 'GET' && path === '/api/v1/events/editions/fixture') {
     if (control.state === 'draft' || control.state === 'feature_disabled') return send(res, 404, null);
     const state = control.state || 'booking_open';

@@ -41,7 +41,7 @@ function ExperienceBackground({
         <motion.div
           key={images[index]}
           className="absolute inset-0"
-          initial={{ opacity: 0, scale: 1.04 }}
+          initial={false}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 1.02 }}
           transition={{ duration: 1.2, ease: "easeInOut" }}
@@ -76,7 +76,7 @@ export function DayNightExperience() {
       <div className="flex flex-col lg:flex-row" style={{ height: "auto" }}>
         {/* Day Experience - Left */}
         <motion.div
-          initial={{ opacity: 0, x: isArabic ? 50 : -50 }}
+          initial={false}
           whileInView={{ opacity: 1, x: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 1 }}
@@ -108,7 +108,7 @@ export function DayNightExperience() {
             <div className="max-w-md">
               {/* Icon */}
               <motion.div
-                initial={{ opacity: 0, y: 15 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.2 }}
@@ -127,7 +127,7 @@ export function DayNightExperience() {
 
               {/* Title */}
               <motion.h3
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: 0.3 }}
@@ -139,7 +139,7 @@ export function DayNightExperience() {
 
               {/* Description */}
               <motion.p
-                initial={{ opacity: 0, y: 15 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.4 }}
@@ -151,7 +151,7 @@ export function DayNightExperience() {
 
               {/* CTA */}
               <motion.div
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: 0.5 }}
@@ -174,7 +174,7 @@ export function DayNightExperience() {
 
         {/* Night Experience - Right */}
         <motion.div
-          initial={{ opacity: 0, x: isArabic ? -50 : 50 }}
+          initial={false}
           whileInView={{ opacity: 1, x: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 1, delay: 0.2 }}
@@ -206,7 +206,7 @@ export function DayNightExperience() {
             <div className="max-w-md">
               {/* Icon */}
               <motion.div
-                initial={{ opacity: 0, y: 15 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.4 }}
@@ -225,7 +225,7 @@ export function DayNightExperience() {
 
               {/* Title */}
               <motion.h3
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: 0.5 }}
@@ -237,7 +237,7 @@ export function DayNightExperience() {
 
               {/* Description */}
               <motion.p
-                initial={{ opacity: 0, y: 15 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.6 }}
@@ -249,7 +249,7 @@ export function DayNightExperience() {
 
               {/* CTA */}
               <motion.div
-                initial={{ opacity: 0, y: 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: 0.7 }}
