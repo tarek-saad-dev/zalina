@@ -1,4 +1,5 @@
 import React from "react";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { act, create } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
@@ -41,4 +42,15 @@ it("reveals once on entry and pauses offscreen or in a hidden document", () => {
   expect(props()["data-event-card-reveal"]).toBe("revealed");
   act(() => view!.unmount());
   expect(disconnect).toHaveBeenCalled();
+  // A queued observer callback after disconnect must be harmless.
+  act(() => callback([{ isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry], {} as IntersectionObserver));
+  act(() => onVisibility());
+});
+
+
+it("never applies entrance animations to visible card content", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  expect(css).not.toMatch(/animation\s*:\s*event-card-(?:enter|detail|artwork)/);
+  expect(css).not.toMatch(/@keyframes\s+event-card-(?:enter|detail|artwork)/);
+  expect(css).toContain('data-event-card-in-view="true"');
 });

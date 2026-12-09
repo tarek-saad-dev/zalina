@@ -1,96 +1,138 @@
-// Run against an isolated local production server and event-acceptance-mock.cjs.
-// NEXT_PUBLIC_API_BASE_URL must point to the fixture at build/start time.
+// Local fixture-only checks. Route interception does not isolate server-side code.
+// Run only with an independently isolated local server built against the fixture.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
-if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error('Use a local server');
 const fixture = 'http://127.0.0.1:4187';
-const timeout = 30000;
+const origin = new URL(base);
+if (origin.origin !== base || origin.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(origin.hostname)) throw new Error('BASE_URL must be an exact loopback origin');
 const heroSelector = '.lux-hero .lux-hero-cta a[href*="book-now"]';
+const deadline = 90000;
+async function counts() {
+  const response = await fetch(fixture + '/__fixture', { signal: AbortSignal.timeout(5000) });
+  assert.equal(response.status, 200);
+  return (await response.json()).data;
+}
 async function configure(input) {
+  const previous = await counts();
+  assert.equal(previous.announcementReceived, previous.announcementSent, 'fixture still has an outstanding announcement');
   const response = await fetch(fixture + '/__fixture', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(input), signal:AbortSignal.timeout(5000) });
   assert.equal(response.status, 200);
 }
 async function visible(locator, viewport = false) {
-  await locator.waitFor({state:'visible', timeout});
+  await locator.waitFor({state:'visible'});
   const state = await locator.evaluate(node => {
     let opacity = 1;
     for (let e = node; e; e = e.parentElement) {
       const s = getComputedStyle(e); opacity *= Number(s.opacity);
-      if (s.display === 'none' || s.visibility === 'hidden') return {opacity:0, inViewport:false};
+      if (s.display === 'none' || s.visibility === 'hidden') opacity = 0;
     }
     const r = node.getBoundingClientRect();
-    return {opacity, inViewport:r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth};
+    const x = Math.max(0, Math.min(innerWidth - 1, (r.left + r.right) / 2));
+    const y = Math.max(0, Math.min(innerHeight - 1, (r.top + r.bottom) / 2));
+    const hit = document.elementFromPoint(x, y);
+    return {opacity, inViewport:r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth, hit: !!hit && (node === hit || node.contains(hit))};
   });
-  assert.ok(state.opacity > 0.01, `hidden ancestor opacity: ${state.opacity}`);
-  if (viewport) assert.ok(state.inViewport, 'hero CTA outside viewport');
+  assert.ok(state.opacity >= 0.99, `ancestor opacity: ${state.opacity}`);
+  if (viewport) assert.ok(state.inViewport && state.hit, 'element outside viewport or blocked');
+}
+async function contextFor(browser, mobile, js, blocked) {
+  const context = await browser.newContext({javaScriptEnabled:js, serviceWorkers:'block', viewport:mobile ? {width:390,height:844} : {width:1440,height:900}});
+  await context.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (![base, fixture].includes(url.origin) || !['GET','HEAD'].includes(request.method()) || (blocked && (/\.(png|jpe?g|webp|avif)(\?|$)/i.test(url.href) || url.pathname === '/_next/image'))) return route.abort();
+    return route.continue();
+  });
+  return context;
+}
+async function waitSettled() {
+  const until = Date.now() + 10000;
+  while (Date.now() < until) {
+    const c = await counts();
+    if (c.announcementReceived === c.announcementSent) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error('fixture announcement did not settle');
 }
 (async () => {
+  console.log('Warm cache and baseline/candidate comparison BLOCKED: independent OS egress isolation and provenance required. Interception does not isolate the server.');
   const browser = await chromium.launch({headless:true});
   try {
-    for (const type of ['card','banner']) for (const locale of ['en','ar']) for (const mobile of [false,true]) for (const js of [false,true]) for (const mode of ['blocked','warm']) {
-      await configure({announcement:type, delayMs:0});
-      const context = await browser.newContext({javaScriptEnabled:js, viewport:mobile ? {width:390,height:844} : {width:1440,height:900}});
-      const page = await context.newPage();
-      page.setDefaultTimeout(timeout);
-      // GET-only browser traffic; intercepting requests disables cache, so warm runs have no route.
-      if (mode === 'blocked') await page.route('**/*', route => {
-        const u = new URL(route.request().url());
-        if (!['localhost','127.0.0.1'].includes(u.hostname) || !['GET','HEAD'].includes(route.request().method()) || /\.(png|jpe?g|webp|avif)(\?|$)|\/_next\/image\?/.test(u.href)) return route.abort();
-        return route.continue();
-      });
-      if (js && mode === 'blocked') {
-        // Separately prove the hero is usable while the fixture is still pending.
-        await configure({announcement:type, delayMs:4000});
-        await page.goto(`${base}/${locale}`, {waitUntil:'domcontentloaded', timeout:30000});
-        await visible(page.locator('h1').first(), true);
-        const hero = page.locator(heroSelector).first();
-        await visible(hero, true);
-        assert.equal(await page.locator(`[data-event-announcement="${type}"]`).count(), 0, 'announcement arrived before delayed-hero assertion');
-        await hero.focus(); assert.ok(await hero.evaluate(el => el === document.activeElement));
-        // Let the delayed request complete before resetting the fixture.
-        await page.locator(`[data-event-announcement="${type}"]`).waitFor({timeout:10000});
+    for (const type of ['card','banner']) for (const locale of ['en','ar']) for (const mobile of [false,true]) {
+      // Dedicated unthrottled pending-response functional check; separate from metric samples.
+      await configure({announcement:type, delayMs:4000});
+      let context = await contextFor(browser, mobile, true, true);
+      let page = await context.newPage(); page.setDefaultTimeout(deadline);
+      await page.goto(`${base}/${locale}`, {waitUntil:'domcontentloaded', timeout:deadline});
+      await visible(page.locator('h1').first(), true);
+      await visible(page.locator(heroSelector).first(), true);
+      const pending = await counts();
+      assert.ok(pending.announcementReceived > pending.announcementSent, 'fixture response is not pending');
+      await page.locator(heroSelector).first().click();
+      await page.waitForURL(url => url.origin === base && url.pathname === `/${locale}/book-now`, {timeout:deadline});
+      await waitSettled(); await context.close();
+      for (const js of [false,true]) for (const blocked of (js ? [false,true] : [false])) {
         await configure({announcement:type, delayMs:0});
+        context = await contextFor(browser, mobile, js, blocked);
+        page = await context.newPage(); page.setDefaultTimeout(deadline);
+        let bytes = 0;
+        if (js) {
+          const cdp = await context.newCDPSession(page);
+          await cdp.send('Network.enable');
+          cdp.on('Network.loadingFinished', event => { bytes += event.encodedDataLength; });
+          await cdp.send('Network.emulateNetworkConditions', {offline:false, latency:400, downloadThroughput:50000, uploadThroughput:50000});
+          await cdp.send('Emulation.setCPUThrottlingRate', {rate:mobile ? 6 : 4});
+          await page.addInitScript(() => {
+            window.__homeMetrics = {lcp:null, shifts:[]};
+            new PerformanceObserver(list => { for (const e of list.getEntries()) window.__homeMetrics.lcp = e.startTime; }).observe({type:'largest-contentful-paint', buffered:true});
+            new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__homeMetrics.shifts.push({time:e.startTime,value:e.value}); }).observe({type:'layout-shift', buffered:true});
+          });
+        }
+        const url = `${base}/${locale}?utm_source=fixture&tag=one&tag=two`;
+        let navigations = 0;
+        page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
+        await page.goto(url, {waitUntil:'domcontentloaded', timeout:deadline});
+        if (!js) await page.waitForURL(/nojs=1/, {timeout:deadline});
+        await page.locator(`[data-event-announcement="${type}"]`).waitFor({timeout:deadline});
+        if (js) {
+          // Fixed observation before any scrolling, focus, or click.
+          await page.waitForTimeout(5000);
+          const metrics = await page.evaluate(() => {
+            const {lcp, shifts} = window.__homeMetrics;
+            let cls = 0, sum = 0, start = 0, last = 0;
+            for (const s of shifts) {
+              if (!sum || s.time - last > 1000 || s.time - start > 5000) { start = s.time; sum = 0; }
+              sum += s.value; last = s.time; cls = Math.max(cls, sum);
+            }
+            return {lcp, cls, navigation:performance.getEntriesByType('navigation').map(e => e.toJSON())};
+          });
+          assert.ok(metrics.lcp !== null && metrics.lcp > 0, 'missing LCP');
+          // CDP loadingFinished includes completed document and resource encoded bytes;
+          // excludes unfinished requests and browser cache/protocol overhead.
+          console.log(JSON.stringify({type,locale,mobile,js,blocked,metrics,completedEncodedBytes:bytes}));
+        }
+        assert.ok(navigations <= (js ? 1 : 2), `redirect loop: ${navigations}`);
+        const current = new URL(page.url());
+        assert.equal(current.pathname, `/${locale}`); assert.equal(current.searchParams.get('utm_source'), 'fixture');
+        assert.deepEqual(current.searchParams.getAll('tag'), ['one','two']);
+        for (const section of await page.locator('main > section').all()) {
+          const content = section.locator('h1,h2,h3,p,a').first();
+          if (await content.count()) { await content.scrollIntoViewIfNeeded(); await visible(content); }
+        }
+        const eventLink = page.locator(`[data-event-announcement="${type}"] a[href*="/events/fixture"]`).first();
+        await eventLink.scrollIntoViewIfNeeded(); await visible(eventLink, true); await eventLink.focus();
+        assert.ok(await eventLink.evaluate(el => el === document.activeElement));
+        const dimensions = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+        assert.ok(dimensions[0] <= dimensions[1] + 1, 'horizontal overflow');
+        const hero = page.locator(heroSelector).first();
+        await hero.scrollIntoViewIfNeeded(); await visible(hero, true); await hero.click();
+        await page.waitForURL(url => url.origin === base && url.pathname === `/${locale}/book-now`, {timeout:deadline});
+        await waitSettled();
+        const result = await counts(); assert.equal(result.create, 0); assert.equal(result.pay, 0);
+        console.log(JSON.stringify({type,locale,mobile,js,blocked,functional:'passed'}));
+        await context.close();
       }
-      const cdp = await context.newCDPSession(page);
-      await cdp.send('Network.enable');
-      await cdp.send('Network.emulateNetworkConditions', {offline:false, latency:400, downloadThroughput:400*1024/8, uploadThroughput:400*1024/8});
-      await cdp.send('Emulation.setCPUThrottlingRate', {rate:mobile ? 6 : 4});
-      await page.addInitScript(() => {
-        window.__homeMetrics = {lcp:0, cls:0};
-        new PerformanceObserver(list => { for (const e of list.getEntries()) window.__homeMetrics.lcp = e.startTime; }).observe({type:'largest-contentful-paint', buffered:true});
-        new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__homeMetrics.cls += e.value; }).observe({type:'layout-shift', buffered:true});
-      });
-      const url = `${base}/${locale}?utm_source=fixture&tag=one&tag=two`;
-      if (mode === 'warm') {
-        // Populate cache without route interception; the test navigation below is the warm sample.
-        await page.goto(url, {waitUntil:'load', timeout:90000});
-      }
-      let navigations = 0;
-      page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
-      await page.goto(url, {waitUntil:'domcontentloaded', timeout:90000});
-      if (!js) await page.waitForURL(/nojs=1/, {timeout:90000});
-      await page.locator(`[data-event-announcement="${type}"]`).waitFor({timeout:30000});
-      assert.ok(navigations <= (js ? 1 : 2), `redirect loop: ${navigations}`);
-      const current = new URL(page.url());
-      assert.equal(current.pathname, `/${locale}`); assert.equal(current.searchParams.get('utm_source'), 'fixture');
-      assert.deepEqual(current.searchParams.getAll('tag'), ['one','two']);
-      for (const section of await page.locator('main > section').all()) {
-        const content = section.locator('h1,h2,h3,p,a').first();
-        if (await content.count()) { await content.scrollIntoViewIfNeeded(); await visible(content); }
-      }
-      const eventLink = page.locator(`[data-event-announcement="${type}"] a[href*="/events/fixture"]`).first();
-      await eventLink.scrollIntoViewIfNeeded(); await visible(eventLink); await eventLink.focus();
-      assert.ok(await eventLink.evaluate(el => el === document.activeElement));
-      const metrics = await page.evaluate(() => ({...window.__homeMetrics, navigation:performance.getEntriesByType('navigation').map(e=>e.toJSON()), bytes:performance.getEntriesByType('resource').reduce((n,e)=>n+e.transferSize,0), scrollWidth:document.documentElement.scrollWidth, clientWidth:document.documentElement.clientWidth}));
-      assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, 'horizontal overflow');
-      console.log(JSON.stringify({type,locale,mobile,js,mode,metrics}));
-      const hero = page.locator(heroSelector).first();
-      await hero.scrollIntoViewIfNeeded(); await visible(hero); await hero.click();
-      await page.waitForURL(/\/book-now(?:[/?#]|$)/, {timeout:90000});
-      const counts = await (await fetch(fixture + '/__fixture', {signal:AbortSignal.timeout(5000)})).json();
-      assert.equal(counts.data.create, 0); assert.equal(counts.data.pay, 0);
-      await context.close();
     }
   } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => { console.error('Scenario failed or incomplete:', error); process.exitCode = 1; });
