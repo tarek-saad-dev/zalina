@@ -1,6 +1,6 @@
 {
-  "action": "FIX_FINDINGS",
+  "action": "REVIEW",
   "number": 75,
   "requested_by": "tarek-saad-dev",
-  "request_id": "pr-75-fix-1c15fd7c-metric-window-fixture-guard"
+  "request_id": "pr-75-review-79374829-fixture-metrics"
 }
