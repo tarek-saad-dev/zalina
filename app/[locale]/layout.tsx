@@ -37,9 +37,8 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://zalinaarabianvillage.com"),
   authors: [{ name: "Zalina Arabian Village" }],
   icons: {
-    icon: "/assets/zalina-logo-full.png",
-    shortcut: "/assets/zalina-logo-full.png",
-    apple: "/assets/zalina-logo-full.png",
+    icon: { url: "/assets/zalina-icon-32.58750e64a246.png", sizes: "32x32", type: "image/png" },
+    apple: { url: "/assets/zalina-apple-180.a679c7029b0f.png", sizes: "180x180", type: "image/png" },
   },
   robots: {
     index: true,
