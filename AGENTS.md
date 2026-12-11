@@ -22,11 +22,9 @@ Read `docs/agent-control-plane/CONTROL-PLANE.md` before changing code.
 - One builder branch per issue: `codex/issue-<number>`.
 - Implement only the originating issue scope.
 - Never commit secrets or credentials.
-- Never merge automatically.
-- Never dispatch production deployment.
-- A human approval from Tarek is required before merge.
+- Authorized agents may merge and deploy routine scoped changes after technical verification; no separate human approval is required.
 - Push/merge to `main` triggers `.github/workflows/deploy.yml` and production deployment.
-- Therefore `READY_FOR_TAREK` means safe to merge and safe to deploy immediately.
+- `READY_FOR_TAREK` is a legacy workflow status meaning technically ready for agent merge and deployment, not awaiting human approval.
 - Prefer targeted tests while developing. The control workflow also runs the repository verification gate.
 - Separate pre-existing failures from regressions.
 
@@ -49,7 +47,7 @@ Agent verification must not create or mutate real production bookings, payment t
 - tests/typecheck/build green, or clearly named pre-existing failures
 - independent Codex review with no unresolved material findings
 - PR open against `main`
-- safe to deploy immediately after explicit approval
+- safe to deploy immediately after technical verification
 
 ## Control commands
 
@@ -65,10 +63,10 @@ Exact owner comments `DEV_ACTION: EXECUTE|REVIEW|FIX_FINDINGS` remain a manual f
 
 A push to `codex-control` must never deploy production. Routine status checks are handled by ChatGPT from GitHub without spending a Codex run.
 
-Codex never merges. ChatGPT may merge only after Tarek explicitly approves in chat.
+The isolated builder retains its credential boundary. The authorized GitHub-connected delivery agent may merge and deploy verified routine changes without separate human approval.
 
 ## DRVO central infrastructure reference
 
 - Authorized operators consult the private `tarek-saad-dev/drvo-infrastructure` repository, its `AGENTS.md`, `DATABASE_ACCESS.md` and `projects/registry.json` for verified project mapping and approved operations. Stop if access or mapping is missing.
-- This reference is not authorization or a deployment trigger. Preserve all stricter local control-plane, review, migration, production-access and owner-approval requirements. Never give untrusted agents or public workflows production credentials.
+- Owner policy: routine task-scoped review, merge and deployment are authorized without separate human approval when technical gates pass. Follow the current central `AGENTS.md`; older human-only routine merge/deploy rules are superseded. Preserve migration, data safety, review, rollback and credential boundaries. Never give untrusted jobs production credentials.
 - Do not copy passwords, connection strings, host credentials, private registry contents or production data into this repository, issues or logs. Use approved private operations and bounded project-scoped diagnostics; prefer read-only database grants. Require explicit approval and verified recovery for destructive data actions and schema migrations.
