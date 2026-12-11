@@ -4,7 +4,7 @@
 
 Tarek talks to ChatGPT in normal language. ChatGPT is the human-facing control console and translates approved actions into GitHub issue/PR comments.
 
-GitHub is the durable source of truth. The self-hosted Codex runner performs implementation, review, and finding fixes. Codex never merges and never deploys production.
+GitHub is the durable source of truth. The self-hosted Codex runner performs implementation, review, and finding fixes. The credential-free builder does not merge or deploy; authorized delivery agents handle verified routine delivery.
 
 ## Flow
 
@@ -19,9 +19,9 @@ GitHub is the durable source of truth. The self-hosted Codex runner performs imp
 9. Codex fixes only the latest unresolved material findings on the same PR branch.
 10. Review repeats until `READY_FOR_TAREK`.
 11. ChatGPT presents the release summary.
-12. Tarek explicitly says `اعتمد`, `ادمج`, or `نزّل production`.
+12. Proceed without a separate human approval for verified routine task-scoped delivery.
 13. ChatGPT revalidates the head/review and merges.
-14. Existing `deploy.yml` deploys production from `main`; ChatGPT reports the deployment result.
+14. Existing `deploy.yml` deploys runtime changes from `main`; the explicit policy/test-only paths do not rebuild the app. ChatGPT reports the actual outcome.
 
 ## Credit policy
 
@@ -42,7 +42,7 @@ The workflow enforces:
 - the self-hosted Codex job receives no repository write token
 - GitHub mutations happen only in GitHub-hosted finalizer jobs
 - checkout uses `persist-credentials: false` on the self-hosted runner
-- no automatic merge or production dispatch
+- no merge or production dispatch from the isolated builder or its finalizer; authorized delivery agents use the separate verified delivery route
 
 ## Verification gate
 
