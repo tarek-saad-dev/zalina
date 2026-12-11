@@ -26,6 +26,18 @@ import {
 import { createInitialBookingState } from "../bookingStateFactory";
 import type { AccommodationTypeMeta, BookingState } from "../types";
 import { PAYMENT_HANDOFF_SCHEMA_VERSION } from "../checkoutTypes";
+import { getBookingMinDate } from "../bookingValidation";
+
+// Use Cairo's booking-calendar minimum and UTC calendar arithmetic for fixture
+// offsets. These are test dates only; production validation remains unchanged.
+function fixtureDate(days: number): string {
+  const date = new Date(getBookingMinDate() + "T00:00:00.000Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+const CHECK_IN = fixtureDate(30);
+const CHECK_OUT = fixtureDate(32);
+const VISIT_DATE = fixtureDate(35);
 
 const TYPES: AccommodationTypeMeta[] = [
   {
@@ -48,7 +60,7 @@ function dayUseReady(): BookingState {
   return {
     ...createInitialBookingState(),
     productType: "day_use",
-    dayUse: { productId: 7, visitDate: "2026-12-15", guests: 2 },
+    dayUse: { productId: 7, visitDate: VISIT_DATE, guests: 2 },
     guest: {
       name: "Guest One",
       email: "guest@example.com",
@@ -62,8 +74,8 @@ function bubbleManualReady(): BookingState {
     ...createInitialBookingState(),
     productType: "bubble_stay",
     bubbleStay: {
-      checkIn: "2026-12-10",
-      checkOut: "2026-12-12",
+      checkIn: CHECK_IN,
+      checkOut: CHECK_OUT,
       totalGuests: 3,
       selections: [
         {
@@ -123,8 +135,8 @@ function sampleBooking(overrides: Partial<ApiBooking> = {}): ApiBooking {
     guests: 2,
     hold_expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
     payment_expires_at: new Date(Date.now() + 8 * 60_000).toISOString(),
-    valid_from: "2026-12-15",
-    valid_to: "2026-12-15",
+    valid_from: VISIT_DATE,
+    valid_to: VISIT_DATE,
     checked_in_at: null,
     checked_out_at: null,
     created_at: new Date().toISOString(),
@@ -134,13 +146,20 @@ function sampleBooking(overrides: Partial<ApiBooking> = {}): ApiBooking {
 }
 
 describe("prepareBookingPayload V2", () => {
+  it("rejects past check-in while accepting the future booking fixture", () => {
+    const state = bubbleManualReady();
+    expect(prepareBookingPayload(state, TYPES)?.product).toBe("bubble_stay");
+    state.bubbleStay.checkIn = fixtureDate(-1);
+    expect(prepareBookingPayload(state, TYPES)).toBeNull();
+  });
+
   it("Day Use state creates correct V2 payload", () => {
     const prepared = prepareBookingPayload(dayUseReady(), TYPES);
     expect(prepared?.product).toBe("day_use");
     expect(prepared?.payload).toEqual({
       product_type: "day_use",
       day_use_product_id: 7,
-      visit_date: "2026-12-15",
+      visit_date: VISIT_DATE,
       guests: 2,
       guest_name: "Guest One",
       guest_email: "guest@example.com",
@@ -153,8 +172,8 @@ describe("prepareBookingPayload V2", () => {
     expect(prepared?.product).toBe("bubble_stay");
     expect(prepared?.payload).toMatchObject({
       product_type: "bubble_stay",
-      check_in: "2026-12-10",
-      check_out: "2026-12-12",
+      check_in: CHECK_IN,
+      check_out: CHECK_OUT,
       guests: 3,
       bubbles: [
         { accommodation_type_id: 2, bubble_id: 4, guests: 2 },
@@ -705,7 +724,7 @@ describe("Observatory payment recovery gate", () => {
     vi.stubGlobal("navigator", { locks: { request: async (_: string, __: unknown, cb: (lock: object) => unknown) => cb({}) } });
     const booking = sampleBooking({ product_type: "observatory" });
     const state = { ...dayUseReady(), productType: "observatory" as const };
-    state.dayUse = { productId: null, visitDate: "2099-12-15", guests: 2 };
+    state.dayUse = { productId: null, visitDate: VISIT_DATE, guests: 2 };
     const create = vi.fn().mockResolvedValue(booking);
     const pay = vi.fn().mockResolvedValue({ payment_url: "https://accept.paymob.com/pay" });
     const navigate = vi.fn();
@@ -767,11 +786,11 @@ describe("event restriction checkout rejection",()=>{
     const create=vi.fn(async()=>{
       expect(JSON.parse(values.get(key)!).version).toBe(2);
       if(changed)values.set(key,replacement);
-      throw new ApiError("Choose another date",409,{date:["2099-12-15"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");
+      throw new ApiError("Choose another date",409,{date:[VISIT_DATE]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");
     });
     const pay=vi.fn(),onEventRestriction=vi.fn();
     const runner=new BookingCheckoutRunner({createObservatory:create,pay,onEventRestriction});
-    const state={...dayUseReady(),productType:"observatory" as const,dayUse:{productId:null,visitDate:"2099-12-15",guests:2}};
+    const state={...dayUseReady(),productType:"observatory" as const,dayUse:{productId:null,visitDate:VISIT_DATE,guests:2}};
     await runner.reserveAndPay(state,TYPES);
     expect(create).toHaveBeenCalledTimes(1);
     expect(pay).not.toHaveBeenCalled();
@@ -787,7 +806,7 @@ describe("event restriction checkout rejection",()=>{
     }
   });
   it.each(["day_use","bubble_stay"] as const)("does not pay or treat a restricted %s date as inventory conflict",async product=>{
-    const rejected=vi.fn(async()=>{throw new ApiError("Choose another date",409,{date:["2026-12-10"]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");});
+    const rejected=vi.fn(async()=>{throw new ApiError("Choose another date",409,{date:[CHECK_IN]},undefined,undefined,"EVENT_BOOKING_RESTRICTED");});
     const pay=vi.fn(),onEventRestriction=vi.fn(),onBubbleConflict=vi.fn();
     const runner=new BookingCheckoutRunner({createDayUse:rejected,createBubbleStay:rejected,pay,onEventRestriction,onBubbleConflict,persist:vi.fn()});
     await runner.reserveAndPay(product==="day_use"?dayUseReady():bubbleManualReady(),TYPES,100,"en");

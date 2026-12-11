@@ -5,6 +5,13 @@ on:
     branches:
       - main
       - codex-control
+    # These exact policy and test-only paths do not change the runtime.
+    # The codex-control command envelope is not excluded.
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'docs/agent-control-plane/CONTROL-PLANE.md'
+      - 'components/book-now/__tests__/booking-v2-checkout.test.ts'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
   issue_comment:
     types:
